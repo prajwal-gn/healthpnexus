@@ -1,0 +1,11 @@
+server:
+  port: 8090
+  address: 127.0.0.1
+spring:
+  application:
+    name: access-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/healthpnexus
