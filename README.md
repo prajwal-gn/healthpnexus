@@ -11,7 +11,7 @@ A healthcare platform built as independent services that share one login, one pa
 | Access Management | Roles, patient consent, decision log |
 | EMR | Patient registration, encounters, consent-checked record view |
 | File Storage | Upload, consent-checked download, document versions |
-| Draft Facts | Planned |
+| Draft Facts | Lab results from typed PDFs, saved as drafts (no AI yet) |
 | Verification | Planned |
 | Orders | Planned |
 | Patient Graph | Planned |
@@ -43,6 +43,7 @@ docs/       documentation (planned)
 | Access service | 8090 |
 | EMR service | 8091 |
 | File Storage service | 8092 |
+| Draft Facts service | 8093 |
 | SeaweedFS (S3) | 8333 |
 | PostgreSQL | 5433 |
 
@@ -134,3 +135,15 @@ Every request needs a Keycloak access token: `Authorization: Bearer <token>`.
 - Consent is not required to register patients, record encounters or upload documents.
 - ABHA numbers are stored but not verified with ABDM.
 - Audit records are partial: some decisions appear only in service logs.
+
+## Draft Facts service
+
+Python. From `services/draft-facts`:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest
+.venv/bin/uvicorn app.main:build --factory --port 8093
+```
+
+Add `DRAFTS_DB_PASSWORD` to `infra/.env` before the database is first created.
