@@ -1,0 +1,70 @@
+package in.healthpnexus.emr;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Stores patients in the FHIR server, which is the only copy of clinical data. */
+@Component
+public class FhirPatients {
+    static final String ABHA_SYSTEM = "https://healthid.ndhm.gov.in";
+
+    private final RestClient fhir;
+
+    FhirPatients(@Value("${fhir.base-url}") String baseUrl) {
+        this.fhir = RestClient.builder().baseUrl(baseUrl).build();
+    }
+
+    /** Returns the new FHIR id, or empty if a patient with this ABHA number already exists. */
+    public Optional<String> create(NewPatient patient) {
+        try {
+            var response = fhir.post().uri("/Patient")
+                    .contentType(MediaType.parseMediaType("application/fhir+json"))
+                    .header("Prefer", "return=representation")
+                    .headers(headers -> {
+                        if (patient.abhaNumber() != null) {
+                            headers.add("If-None-Exist", "identifier=" + ABHA_SYSTEM + "|" + patient.abhaNumber());
+                        }
+                    })
+                    .body(toFhir(patient))
+                    .retrieve()
+                    .toEntity(new ParameterizedTypeReference<Map<String, Object>>() { });
+            if (response.getStatusCode().value() != HttpStatus.CREATED.value()) {
+                return Optional.empty();
+            }
+            return Optional.of((String) response.getBody().get("id"));
+        } catch (HttpClientErrorException e) {
+            // 412 means more than one patient already has this ABHA number.
+            if (e.getStatusCode().value() == HttpStatus.PRECONDITION_FAILED.value()) {
+                return Optional.empty();
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "FHIR server request failed", e);
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "FHIR server request failed", e);
+        }
+    }
+
+    static Map<String, Object> toFhir(NewPatient patient) {
+        Map<String, Object> resource = new LinkedHashMap<>();
+        resource.put("resourceType", "Patient");
+        resource.put("name", List.of(Map.of("text", patient.name())));
+        resource.put("gender", patient.gender().name());
+        resource.put("birthDate", patient.birthDate().toString());
+        resource.put("telecom", List.of(Map.of("system", "phone", "use", "mobile", "value", patient.mobile())));
+        if (patient.abhaNumber() != null) {
+            resource.put("identifier", List.of(Map.of("system", ABHA_SYSTEM, "value", patient.abhaNumber())));
+        }
+        return resource;
+    }
+}
