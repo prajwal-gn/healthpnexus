@@ -6,3 +6,7 @@ CREATE DATABASE hapi OWNER hapi;
 CREATE USER keycloak PASSWORD :'kp';
 CREATE DATABASE keycloak OWNER keycloak;
 SQL
+psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -v ap="$ACCESS_DB_PASSWORD" <<'SQL'
+CREATE USER access_svc PASSWORD :'ap';
+CREATE DATABASE access_db OWNER access_svc;
+SQL

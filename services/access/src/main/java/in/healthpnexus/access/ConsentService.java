@@ -1,0 +1,106 @@
+package in.healthpnexus.access;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ConsentService {
+    private final JdbcClient db;
+
+    public ConsentService(JdbcClient db) {
+        this.db = db;
+    }
+
+    public Consent grant(String patientId, String granteeId, Purpose purpose, DataScope scope, int validDays) {
+        OffsetDateTime now = now();
+        Consent consent = new Consent(UUID.randomUUID(), patientId, granteeId, purpose, scope,
+                now.plusDays(validDays), null);
+        db.sql("""
+                INSERT INTO consent (id, patient_id, grantee_id, purpose, data_scope, created_at, expires_at)
+                VALUES (:id, :patient, :grantee, :purpose, :scope, :created, :expires)""")
+                .param("id", consent.id())
+                .param("patient", patientId)
+                .param("grantee", granteeId)
+                .param("purpose", purpose.name())
+                .param("scope", scope.name())
+                .param("created", now)
+                .param("expires", consent.expiresAt())
+                .update();
+        return consent;
+    }
+
+    public List<Consent> listFor(String patientId) {
+        return db.sql("SELECT * FROM consent WHERE patient_id = :patient ORDER BY created_at DESC")
+                .param("patient", patientId)
+                .query((rs, row) -> map(rs))
+                .list();
+    }
+
+    /** Returns false if this patient has no active consent with that id. */
+    public boolean withdraw(String patientId, UUID id) {
+        return db.sql("""
+                UPDATE consent SET withdrawn_at = :now
+                WHERE id = :id AND patient_id = :patient AND withdrawn_at IS NULL""")
+                .param("now", now())
+                .param("id", id)
+                .param("patient", patientId)
+                .update() == 1;
+    }
+
+    /** Denies unless an active consent matches. Every decision is recorded. */
+    @Transactional
+    public boolean check(String requesterId, String patientId, Purpose purpose, DataScope scope) {
+        OffsetDateTime now = now();
+        Optional<UUID> consentId = db.sql("""
+                SELECT id FROM consent
+                WHERE patient_id = :patient AND grantee_id = :grantee AND purpose = :purpose
+                  AND (data_scope = :scope OR data_scope = 'EVERYTHING')
+                  AND withdrawn_at IS NULL AND expires_at > :now
+                LIMIT 1""")
+                .param("patient", patientId)
+                .param("grantee", requesterId)
+                .param("purpose", purpose.name())
+                .param("scope", scope.name())
+                .param("now", now)
+                .query((rs, row) -> rs.getObject("id", UUID.class))
+                .optional();
+
+        db.sql("""
+                INSERT INTO access_decision
+                    (requester_id, patient_id, purpose, data_scope, allowed, consent_id, decided_at)
+                VALUES (:requester, :patient, :purpose, :scope, :allowed, :consent, :now)""")
+                .param("requester", requesterId)
+                .param("patient", patientId)
+                .param("purpose", purpose.name())
+                .param("scope", scope.name())
+                .param("allowed", consentId.isPresent())
+                .param("consent", consentId.orElse(null))
+                .param("now", now)
+                .update();
+        return consentId.isPresent();
+    }
+
+    private static OffsetDateTime now() {
+        return OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    private static Consent map(ResultSet rs) throws SQLException {
+        return new Consent(
+                rs.getObject("id", UUID.class),
+                rs.getString("patient_id"),
+                rs.getString("grantee_id"),
+                Purpose.valueOf(rs.getString("purpose")),
+                DataScope.valueOf(rs.getString("data_scope")),
+                rs.getObject("expires_at", OffsetDateTime.class),
+                rs.getObject("withdrawn_at", OffsetDateTime.class));
+    }
+}

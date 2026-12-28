@@ -1,4 +1,8 @@
 services:
+  postgres:
+    ports: ["127.0.0.1:5433:5432"]
+    environment:
+      ACCESS_DB_PASSWORD: ${ACCESS_DB_PASSWORD}
   keycloak:
     command: start-dev --import-realm
     volumes:
