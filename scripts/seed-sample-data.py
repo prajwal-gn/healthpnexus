@@ -152,11 +152,19 @@ def main():
 
         if not consents:
             call("intake is refused without consent", 403, doctor, "POST", f"{notes}/intake", intake)
+            call("task is refused without consent", 403, doctor, "POST", f"{ACCESS}/tasks",
+                 {"title": "Review report", "patientId": pid, "assigneeId": doctor_id, "dueOn": yesterday})
             call("record is refused without consent", 403, doctor, "GET", f"{EMR}/patients/{pid}/record")
             continue
         call("patient grants consent", 201, patient_token, "POST", f"{ACCESS}/consents",
              {"granteeId": doctor_id, "purpose": "TREATMENT", "scope": "EVERYTHING", "validDays": 30})
         base = f"/patients/{pid}"
+        task = call("create a task", 201, doctor, "POST", f"{ACCESS}/tasks",
+                    {"title": "Review report", "patientId": pid, "assigneeId": doctor_id,
+                     "dueOn": str(datetime.date.today() + datetime.timedelta(days=3))})["id"]
+        if number == 2:  # one finished task, the others stay open
+            call("finish the task", 204, doctor, "POST", f"{ACCESS}/tasks/{task}/done")
+            call("finishing twice is refused", 409, doctor, "POST", f"{ACCESS}/tasks/{task}/done")
         call("save intake", 201, doctor, "POST", f"{notes}/intake", intake)
         call("second intake is refused", 409, doctor, "POST", f"{notes}/intake", intake)
         assessment = call("save assessment", 201, doctor, "POST", f"{notes}/assessments",
@@ -204,6 +212,7 @@ def main():
             save("patient-search", found)
             save("clinicians", call("list clinicians", 200, patient_token, "GET", f"{ACCESS}/clinicians"))
 
+    save("tasks", call("list tasks", 200, doctor, "GET", f"{ACCESS}/tasks"))
     clinics = call("doctor sees own clinics", 200, doctor, "GET", f"{ACCESS}/clinics/mine")
     mine = next(c for c in clinics if c["id"] == clinic)
     require("three patients in the clinic", len(mine["patients"]) == 3)

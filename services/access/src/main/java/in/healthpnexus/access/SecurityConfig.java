@@ -22,6 +22,7 @@ public class SecurityConfig {
                     .requestMatchers("/api/consents/**").hasRole("patient")
                     .requestMatchers("/api/clinicians").hasAnyRole("patient", "admin")
                     .requestMatchers("/api/clinics/**").hasRole("clinician")
+                    .requestMatchers("/api/tasks/**").hasRole("clinician")
                     .requestMatchers("/api/access/**").hasRole("clinician")
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().denyAll())

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "54540fbc-601c-44aa-be5a-a7cdd1a7f9de",
+    "title": "Review report",
+    "patientId": "1226",
+    "creatorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "assigneeId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "dueOn": "2027-01-02",
+    "status": "OPEN"
+  },
+  {
+    "id": "2b4175b8-883a-4f37-9c1f-467a9a233a9f",
+    "title": "Review report",
+    "patientId": "1238",
+    "creatorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "assigneeId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "dueOn": "2027-01-02",
+    "status": "DONE"
+  }
+]

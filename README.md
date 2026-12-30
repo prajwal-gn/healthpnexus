@@ -223,6 +223,9 @@ Authorization: Bearer <access-token>
 | Access | `PUT`, `DELETE /api/admin/clinics/{clinicId}/staff/{userId}` | Admin |
 | Access | `PUT /api/admin/clinics/{clinicId}/patients/{patientId}` | Admin |
 | Access | `GET /api/clinics/mine` | Clinician |
+| Access | `POST /api/tasks` | Clinician, with consent |
+| Access | `GET /api/tasks` | Clinician (own and assigned) |
+| Access | `POST /api/tasks/{id}/done` | Assignee |
 | EMR | `POST /api/patients` | Clinician, admin |
 | EMR | `POST /api/patients/search` | Clinician, admin |
 | EMR | `POST /api/patients/{id}/login-link` | Admin |
