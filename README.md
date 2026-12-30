@@ -1,8 +1,11 @@
+
+
+cat > README.md <<'EOF'
 # HealthPNexus
 
-A healthcare platform built as independent services that share one login, one patient record and one consent model. Clinical data is stored as FHIR R4.
+A modular healthcare platform built as independent services that share one login, one patient record and one consent model. Clinical data is stored using **FHIR R4**.
 
-> **Early development. Use made-up data only.** This project is not ready for real patients and has not had a security or legal review.
+> **Early development. Use synthetic data only.** This project is not ready for real patients and has not undergone a security or legal review.
 
 ## Status
 
@@ -11,49 +14,77 @@ A healthcare platform built as independent services that share one login, one pa
 | Access Management | Roles, patient consent, decision log |
 | EMR | Patient registration, encounters, consent-checked record view |
 | File Storage | Upload, consent-checked download, document versions |
-| Draft Facts | Lab results from typed PDFs, saved as drafts (no AI yet) |
+| Draft Facts | Rule-based lab result extraction, saved as drafts |
 | Verification | Planned |
 | Orders | Planned |
 | Patient Graph | Planned |
 | Digital Twin | Planned |
 
-A gateway, a shared audit service and an event system are not built yet.
+A gateway, shared audit service and event system are not built yet.
 
-## Stack
+## Technology Stack
 
-Java 21, Spring Boot 4.1, HAPI FHIR 9, PostgreSQL 18, Keycloak 26, SeaweedFS (S3 interface), Docker Compose.
+- Java 21
+- Spring Boot 4.1
+- HAPI FHIR 9 (FHIR R4)
+- PostgreSQL 18
+- Keycloak 26
+- SeaweedFS (S3-compatible storage)
+- Python for Draft Facts
+- Docker Compose
 
-## Layout
+## Project Structure
 
+```text
+healthpnexus/
+├── services/
+│   ├── access/
+│   ├── emr/
+│   ├── file-storage/
+│   ├── draft-facts/
+│   ├── verification/
+│   ├── patient-graph/
+│   └── orders/
+├── infra/
+│   ├── compose.yaml
+│   ├── compose.override.yaml
+│   ├── init-db.sh
+│   └── keycloak/
+├── platform/
+├── contracts/
+├── web/
+└── docs/
 ```
-services/   one folder per module
-infra/      Docker Compose, database setup, Keycloak realm
-platform/   shared components (planned)
-contracts/  API and event definitions (planned)
-web/        frontend (planned)
-docs/       documentation (planned)
-```
 
-## Ports
+## Local Development Ports
 
-| Component | Port |
+| Component | URL / Port |
 |---|---|
-| HAPI FHIR server | 8080 |
-| Keycloak | 8081 |
-| Access service | 8090 |
-| EMR service | 8091 |
-| File Storage service | 8092 |
-| Draft Facts service | 8093 |
-| SeaweedFS (S3) | 8333 |
-| PostgreSQL | 5433 |
+| Keycloak | http://localhost:8081 |
+| HAPI FHIR R4 | http://localhost:8082/fhir |
+| EMR service | http://localhost:8091 |
+| Access service | http://localhost:8090 |
+| File Storage service | http://localhost:8092 |
+| Draft Facts service | http://localhost:8093 |
+| PostgreSQL | localhost:5433 |
+| SeaweedFS S3 | http://localhost:8333 |
 
-## Run it locally
+## Prerequisites
 
-You need Java 21, Maven, Docker with Compose, and OpenSSL.
+Install the following:
 
-### 1. Create local secrets
+- Java 21
+- Maven
+- Docker Engine
+- Docker Compose
+- Python 3
+- OpenSSL
 
-Do this once, from the repository root. `infra/.env` is ignored by Git. Never commit it.
+## Run Locally
+
+### 1. Configure local secrets
+
+Run once from the repository root:
 
 ```bash
 cat > infra/.env <<EOF
@@ -62,88 +93,159 @@ HAPI_DB_PASSWORD=$(openssl rand -hex 16)
 KC_DB_PASSWORD=$(openssl rand -hex 16)
 KC_ADMIN_PASSWORD=$(openssl rand -hex 16)
 ACCESS_DB_PASSWORD=$(openssl rand -hex 16)
+DRAFTS_DB_PASSWORD=$(openssl rand -hex 16)
 S3_ACCESS_KEY=$(openssl rand -hex 12)
 S3_SECRET_KEY=$(openssl rand -hex 24)
 EOF
 ```
 
-Skip this if the file already exists. The database and Keycloak passwords are applied only when their data is first created.
+If `infra/.env` already exists, do not overwrite it. Keep this file private and never commit it.
 
-### 2. Start the infrastructure
+Database passwords are applied when the database is first initialized.
+
+### 2. Start infrastructure
+
+From the repository root:
 
 ```bash
-cd infra
-docker compose up -d
+docker compose --env-file infra/.env \
+  -f infra/compose.yaml \
+  up -d
 ```
 
-The first start can take a few minutes. Keycloak is at http://localhost:8081 (user `admin`, password in `infra/.env`).
-
-### 3. Start the services
-
-Run each in its own terminal, from the repository root:
+Check running containers:
 
 ```bash
-cd services/access && mvn spring-boot:run
-cd services/emr && mvn spring-boot:run
-cd services/file-storage && mvn spring-boot:run
+docker compose --env-file infra/.env \
+  -f infra/compose.yaml \
+  ps
 ```
 
-### 4. Run the tests
+The first startup may take a few minutes.
+
+Keycloak uses development mode. Its administrator username is `admin`; the password is stored in `infra/.env`.
+
+### 3. Start backend services
+
+Start each service in a separate terminal from the repository root.
+
+Access Management:
 
 ```bash
-cd services/access && mvn test
+cd services/access
+mvn spring-boot:run
 ```
 
-Repeat for `services/emr` and `services/file-storage`.
-
-## Roles
-
-`admin`, `clinician`, `lab-technician` and `patient`, defined in the `healthpnexus` Keycloak realm. `lab-technician` has no features yet.
-
-## API
-
-Every request needs a Keycloak access token: `Authorization: Bearer <token>`.
-
-| Service | Method and path | Who |
-|---|---|---|
-| Access | `GET /api/me` | any signed-in user |
-| Access | `POST /api/consents`, `GET /api/consents` | patient |
-| Access | `POST /api/consents/{id}/withdraw` | patient |
-| Access | `POST /api/access/check` | clinician |
-| EMR | `POST /api/patients` | clinician, admin |
-| EMR | `POST /api/patients/{id}/login-link` | admin |
-| EMR | `POST /api/patients/{id}/encounters` | clinician |
-| EMR | `GET /api/patients/{id}/record` | clinician, with consent |
-| Files | `POST /api/patients/{id}/documents` | clinician |
-| Files | `GET /api/patients/{id}/documents` | clinician, with consent |
-| Files | `GET /api/patients/{id}/documents/{docId}/content` | clinician, with consent |
-| Files | `POST /api/patients/{id}/documents/{docId}/versions` | clinician |
-
-## Consent rules
-
-- No consent means no access.
-- Only the patient can grant or withdraw it, and withdrawal applies to the next request.
-- Reading a record or document needs consent with purpose `TREATMENT` and scope `EVERYTHING`.
-- Records of patients under 18 cannot be read, because guardian consent is not built.
-
-## Known limitations
-
-- The FHIR server has no authentication, so anyone on the machine can bypass consent.
-- Keycloak runs in development mode and traffic is not encrypted.
-- Uploaded files are type-checked but not scanned for malware.
-- There is no emergency access.
-- Consent is not required to register patients, record encounters or upload documents.
-- ABHA numbers are stored but not verified with ABDM.
-- Audit records are partial: some decisions appear only in service logs.
-
-## Draft Facts service
-
-Python. From `services/draft-facts`:
+EMR:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cd services/emr
+mvn spring-boot:run
+```
+
+File Storage:
+
+```bash
+cd services/file-storage
+mvn spring-boot:run
+```
+
+### 4. Run tests
+
+Access Management:
+
+```bash
+cd services/access
+mvn test
+```
+
+EMR:
+
+```bash
+cd services/emr
+mvn test
+```
+
+File Storage:
+
+```bash
+cd services/file-storage
+mvn test
+```
+
+### 5. Run Draft Facts
+
+```bash
+cd services/draft-facts
+
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest
 .venv/bin/uvicorn app.main:build --factory --port 8093
 ```
 
-Add `DRAFTS_DB_PASSWORD` to `infra/.env` before the database is first created.
+## Authentication and Roles
+
+Keycloak realm: `healthpnexus`.
+
+Defined roles:
+
+- `admin`
+- `clinician`
+- `lab-technician`
+- `patient`
+
+The lab-technician role does not yet have implemented features.
+
+API requests use Keycloak access tokens:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+## API Overview
+
+| Service | Method and path | Access |
+|---|---|---|
+| Access | `GET /api/me` | Signed-in user |
+| Access | `POST /api/consents` | Patient |
+| Access | `GET /api/consents` | Patient |
+| Access | `POST /api/consents/{id}/withdraw` | Patient |
+| Access | `POST /api/access/check` | Clinician |
+| EMR | `POST /api/patients` | Clinician, admin |
+| EMR | `POST /api/patients/{id}/login-link` | Admin |
+| EMR | `POST /api/patients/{id}/encounters` | Clinician |
+| EMR | `GET /api/patients/{id}/record` | Clinician, with consent |
+| Files | `POST /api/patients/{id}/documents` | Clinician |
+| Files | `GET /api/patients/{id}/documents` | Clinician, with consent |
+| Files | `GET /api/patients/{id}/documents/{docId}/content` | Clinician, with consent |
+| Files | `POST /api/patients/{id}/documents/{docId}/versions` | Clinician |
+
+## Consent Rules
+
+- No consent means no access.
+- Only the patient can grant or withdraw consent.
+- Withdrawal applies to the next request.
+- Reading a record or document requires consent with purpose `TREATMENT` and scope `EVERYTHING`.
+- Records of patients under 18 cannot be read because guardian consent is not implemented.
+
+## Known Limitations
+
+- The FHIR server does not currently enforce authentication. Users on the machine can bypass service-level consent checks by accessing it directly.
+- Keycloak runs in development mode and traffic is not encrypted.
+- Uploaded files are type-checked but not scanned for malware.
+- Emergency access is not implemented.
+- Consent is not required to register patients, record encounters or upload documents.
+- ABHA numbers are stored but not verified with ABDM.
+- Audit records are partial; some decisions appear only in service logs.
+
+**Do not use real patient information in this development environment.**
+
+## Development Notes
+
+- HAPI FHIR is the clinical data persistence layer.
+- The EMR service communicates with HAPI FHIR through its REST API.
+- FHIR is configured for R4.
+- The local EMR service uses `http://localhost:8082/fhir` as its FHIR base URL.
+- Infrastructure configuration is maintained in `infra/compose.yaml` and `infra/compose.override.yaml`.
+EOF
