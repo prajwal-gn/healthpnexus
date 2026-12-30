@@ -45,15 +45,22 @@ public class ConsentService {
                 .list();
     }
 
-    /** Returns false if this patient has no active consent with that id. */
+    /**
+     * Also withdraws every other consent for the same clinician, purpose and scope, so that
+     * a repeated grant cannot keep access open. Returns false if this patient has no active
+     * consent with that id.
+     */
     public boolean withdraw(String patientId, UUID id) {
         return db.sql("""
                 UPDATE consent SET withdrawn_at = :now
-                WHERE id = :id AND patient_id = :patient AND withdrawn_at IS NULL""")
+                WHERE patient_id = :patient AND withdrawn_at IS NULL
+                  AND (grantee_id, purpose, data_scope) IN (
+                      SELECT grantee_id, purpose, data_scope FROM consent
+                      WHERE id = :id AND patient_id = :patient AND withdrawn_at IS NULL)""")
                 .param("now", now())
                 .param("id", id)
                 .param("patient", patientId)
-                .update() == 1;
+                .update() > 0;
     }
 
     /** Denies unless an active consent matches. Every decision is recorded. */

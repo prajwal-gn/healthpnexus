@@ -56,6 +56,15 @@ class ConsentTest {
     }
 
     @Test
+    void withdrawalAlsoCoversRepeatedGrants() throws Exception {
+        String first = grant("EVERYTHING");
+        grant("EVERYTHING");
+        mvc.perform(post("/api/consents/" + first + "/withdraw").with(user(patient, "patient")))
+                .andExpect(status().isNoContent());
+        expectAllowed("EVERYTHING", false);
+    }
+
+    @Test
     void anotherPatientCannotWithdraw() throws Exception {
         String id = grant("EVERYTHING");
         mvc.perform(post("/api/consents/" + id + "/withdraw").with(user("someone-else", "patient")))
