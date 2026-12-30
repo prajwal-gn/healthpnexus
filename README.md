@@ -237,6 +237,7 @@ Authorization: Bearer <access-token>
 | Files | `POST /api/patients/{id}/documents/{docId}/versions` | Clinician |
 | Orders | `POST /api/patients/{id}/orders` | Clinician, with consent |
 | Orders | `GET /api/patients/{id}/orders` | Clinician, with consent |
+| Orders | `POST /api/patients/{id}/orders/{orderId}/sign` | The ordering clinician, with consent |
 | Orders | `POST /api/patients/{id}/orders/{orderId}/status` | Clinician, with consent |
 
 ## Consent Rules

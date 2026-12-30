@@ -78,6 +78,21 @@ public class OrderController {
         log.info("order {} id={} patient={} by={}", request.status(), orderId, patientId, auth.getName());
     }
 
+    /** The signer is taken from the login, never from the request. */
+    @PostMapping("/api/patients/{patientId}/orders/{orderId}/sign")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void sign(JwtAuthenticationToken auth, @PathVariable String patientId, @PathVariable String orderId) {
+        if (!validId(orderId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        requireConsent(auth, patientId);
+        Map<String, Object> order = orders.order(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // save() refuses a stale copy, so two requests cannot both sign.
+        orders.save(FhirOrders.signed(order, patientId, auth.getName()));
+        log.info("order signed id={} patient={} by={}", orderId, patientId, auth.getName());
+    }
+
     private void requireConsent(JwtAuthenticationToken auth, String patientId) {
         if (!validId(patientId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

@@ -188,6 +188,9 @@ def main():
                  {"correctedValue": "101", "reason": "Sample correction"})
             call("approve glucose", 200, doctor, "POST", f"{glucose}/approve",
                  {**approval, "reviewedValue": "101", "reviewedUnit": "mg/dL"})
+            sign = f"{ORDERS}{base}/orders/{cbc}/sign"
+            call("sign the blood count request", 204, doctor, "POST", sign)
+            call("second signature is refused", 409, doctor, "POST", sign)
             call("complete the blood count", 204, doctor, "POST", f"{ORDERS}{base}/orders/{cbc}/status",
                  {"status": "completed"})
 

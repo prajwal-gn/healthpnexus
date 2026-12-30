@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class FhirOrders {
     static final String USER_SYSTEM = "urn:healthpnexus:user-id";
+    static final String SIGNATURE_URL = "urn:healthpnexus:signature";
     private static final MediaType FHIR_JSON = MediaType.parseMediaType("application/fhir+json");
     private static final ParameterizedTypeReference<Map<String, Object>> JSON =
             new ParameterizedTypeReference<>() { };
@@ -128,6 +129,38 @@ public class FhirOrders {
             notes.add(Map.of("text", "Cancelled: " + reason));
             updated.put("note", notes);
         }
+        return updated;
+    }
+
+    /**
+     * A copy of the order marked as signed. Only the clinician who ordered it can sign, and only
+     * once, while the order is active. This records who approved it; it is not a cryptographic signature.
+     */
+    static Map<String, Object> signed(Map<String, Object> order, String patientId, String clinicianId) {
+        if (!(order.get("subject") instanceof Map<?, ?> subject)
+                || !("Patient/" + patientId).equals(subject.get("reference"))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!(order.get("requester") instanceof Map<?, ?> requester
+                && requester.get("identifier") instanceof Map<?, ?> identifier
+                && clinicianId.equals(identifier.get("value")))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        List<Object> extensions = new ArrayList<>();
+        if (order.get("extension") instanceof List<?> existing) {
+            extensions.addAll(existing);
+        }
+        boolean alreadySigned = extensions.stream()
+                .anyMatch(e -> e instanceof Map<?, ?> extension && SIGNATURE_URL.equals(extension.get("url")));
+        if (alreadySigned || !"active".equals(order.get("status"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        extensions.add(Map.of("url", SIGNATURE_URL, "valueSignature", Map.of(
+                "type", List.of(Map.of("system", "urn:iso-astm:E1762-95:2013", "code", "1.2.840.10065.1.12.1.1")),
+                "when", OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS).toString(),
+                "who", Map.of("identifier", Map.of("system", USER_SYSTEM, "value", clinicianId)))));
+        Map<String, Object> updated = new LinkedHashMap<>(order);
+        updated.put("extension", extensions);
         return updated;
     }
 

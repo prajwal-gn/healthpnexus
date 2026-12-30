@@ -128,6 +128,26 @@ class OrdersTest {
         assertEquals(404, error.getStatusCode().value());
     }
 
+    @Test
+    void ordererCanSignOnce() {
+        var signed = FhirOrders.signed(orderedBy("doctor"), "1", "doctor");
+        assertEquals(1, ((List<?>) signed.get("extension")).size());
+        var error = assertThrows(ResponseStatusException.class,
+                () -> FhirOrders.signed(signed, "1", "doctor"));
+        assertEquals(409, error.getStatusCode().value());
+    }
+
+    @Test
+    void anotherClinicianCannotSign() {
+        var error = assertThrows(ResponseStatusException.class,
+                () -> FhirOrders.signed(orderedBy("doctor"), "1", "someone-else"));
+        assertEquals(403, error.getStatusCode().value());
+    }
+
+    private static Map<String, Object> orderedBy(String clinician) {
+        return FhirOrders.toFhir("1", clinician, "Lipid profile", "");
+    }
+
     private static Map<String, Object> order(String state) {
         return Map.of("resourceType", "ServiceRequest", "id", "9", "status", state,
                 "subject", Map.of("reference", "Patient/1"));
