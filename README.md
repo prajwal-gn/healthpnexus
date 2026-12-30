@@ -13,7 +13,7 @@ A modular healthcare platform built as independent services that share one login
 | File Storage | Upload, consent-checked download, document versions |
 | Draft Facts | Rule-based lab result extraction, saved as drafts |
 | Verification | Clinician review; approved results saved to FHIR with provenance |
-| Orders | Planned |
+| Orders | Lab test orders: create, complete, cancel |
 | Patient Graph | Planned |
 | Digital Twin | Planned |
 
@@ -64,6 +64,7 @@ healthpnexus/
 | File Storage service | http://localhost:8092 |
 | Draft Facts service | http://localhost:8093 |
 | Verification service | http://localhost:8094 |
+| Orders service | http://localhost:8095 |
 | PostgreSQL | localhost:5433 |
 | SeaweedFS S3 | http://localhost:8333 |
 
@@ -121,6 +122,14 @@ The first startup may take a few minutes.
 Keycloak uses development mode. Its administrator username is `admin`; the password is stored in `infra/.env`.
 
 ### 3. Start backend services
+
+To start everything at once, after the Draft Facts setup in step 5:
+
+```bash
+bash scripts/start-all.sh
+```
+
+Or start services one at a time.
 
 Start each service in a separate terminal from the repository root.
 
@@ -215,6 +224,9 @@ Authorization: Bearer <access-token>
 | Files | `GET /api/patients/{id}/documents` | Clinician, with consent |
 | Files | `GET /api/patients/{id}/documents/{docId}/content` | Clinician, with consent |
 | Files | `POST /api/patients/{id}/documents/{docId}/versions` | Clinician |
+| Orders | `POST /api/patients/{id}/orders` | Clinician, with consent |
+| Orders | `GET /api/patients/{id}/orders` | Clinician, with consent |
+| Orders | `POST /api/patients/{id}/orders/{orderId}/status` | Clinician, with consent |
 
 ## Consent Rules
 
