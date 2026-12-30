@@ -59,6 +59,11 @@ want "search finds the patient" True \
   "$(python3 -c 'import sys,json; print(any(p["id"] == sys.argv[2] for p in json.load(open(sys.argv[1]))))' "$OUT" "$ID")"
 want "patient cannot search" 403 "$(send "$PATIENT" POST $EMR/patients/search "{\"mobile\":\"$MOBILE\"}")"
 want "link patient login" 204 "$(send "$ADMIN" POST $EMR/patients/$ID/login-link "{\"userId\":\"$USER_ID\"}")"
+want "admin lists the doctor" 204 "$(send "$ADMIN" PUT $ACCESS/admin/clinicians/$DOCTOR_ID \
+  '{"name":"Test Doctor","speciality":"General medicine"}')"
+want "patient sees clinicians" 200 "$(send "$PATIENT" GET $ACCESS/clinicians)"
+want "doctor is in the list" True \
+  "$(python3 -c 'import sys,json; print(any(c["userId"] == sys.argv[2] for c in json.load(open(sys.argv[1]))))' "$OUT" "$DOCTOR_ID")"
 ORDERS=http://localhost:8095/api/patients/$ID/orders
 CBC='{"test":"Complete blood count","note":"fasting not needed"}'
 

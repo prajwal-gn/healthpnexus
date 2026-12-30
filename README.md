@@ -216,7 +216,10 @@ Authorization: Bearer <access-token>
 | Access | `GET /api/consents` | Patient |
 | Access | `POST /api/consents/{id}/withdraw` | Patient |
 | Access | `POST /api/access/check` | Clinician |
+| Access | `PUT /api/admin/clinicians/{userId}` | Admin |
+| Access | `GET /api/clinicians` | Patient, admin |
 | EMR | `POST /api/patients` | Clinician, admin |
+| EMR | `POST /api/patients/search` | Clinician, admin |
 | EMR | `POST /api/patients/{id}/login-link` | Admin |
 | EMR | `POST /api/patients/{id}/encounters` | Clinician |
 | EMR | `GET /api/patients/{id}/record` | Clinician, with consent |
