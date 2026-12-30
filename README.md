@@ -218,6 +218,10 @@ Authorization: Bearer <access-token>
 | Access | `POST /api/access/check` | Clinician |
 | Access | `PUT /api/admin/clinicians/{userId}` | Admin |
 | Access | `GET /api/clinicians` | Patient, admin |
+| Access | `POST /api/admin/clinics` | Admin |
+| Access | `PUT`, `DELETE /api/admin/clinics/{clinicId}/staff/{userId}` | Admin |
+| Access | `PUT /api/admin/clinics/{clinicId}/patients/{patientId}` | Admin |
+| Access | `GET /api/clinics/mine` | Clinician |
 | EMR | `POST /api/patients` | Clinician, admin |
 | EMR | `POST /api/patients/search` | Clinician, admin |
 | EMR | `POST /api/patients/{id}/login-link` | Admin |

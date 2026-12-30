@@ -119,6 +119,11 @@ def main():
     call("list the doctor", 204, admin, "PUT", f"{ACCESS}/admin/clinicians/{doctor_id}",
          {"name": "Dr Sample", "speciality": "General medicine"})
 
+    clinic = call("create a clinic", 201, admin, "POST", f"{ACCESS}/admin/clinics",
+                  {"name": f"Sample Clinic {RUN}"})["id"]
+    call("add the doctor to the clinic", 204, admin, "PUT",
+         f"{ACCESS}/admin/clinics/{clinic}/staff/{doctor_id}")
+
     yesterday = str(datetime.date.today() - datetime.timedelta(days=1))
     people = [("Asha Sample", "female", "1990-05-05", True),
               ("Ravi Sample", "male", "1978-11-20", True),
@@ -137,6 +142,8 @@ def main():
         found = call("search by mobile", 200, doctor, "POST", f"{EMR}/patients/search", {"mobile": mobile})
         require("search finds the patient", any(p["id"] == pid for p in found))
         call("link patient login", 204, admin, "POST", f"{EMR}/patients/{pid}/login-link", {"userId": user_id})
+        call("assign patient to the clinic", 204, admin, "PUT",
+             f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}", {"clinicianId": doctor_id})
         call("record a visit", 201, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
              {"type": "outpatient", "reason": "Tiredness for two weeks"})
 
@@ -178,6 +185,11 @@ def main():
             save("orders", call("list orders", 200, doctor, "GET", f"{ORDERS}{base}/orders"))
             save("patient-search", found)
             save("clinicians", call("list clinicians", 200, patient_token, "GET", f"{ACCESS}/clinicians"))
+
+    clinics = call("doctor sees own clinics", 200, doctor, "GET", f"{ACCESS}/clinics/mine")
+    mine = next(c for c in clinics if c["id"] == clinic)
+    require("three patients in the clinic", len(mine["patients"]) == 3)
+    save("clinics", clinics)
 
     print("\nAll sample data checks passed.")
     print(f"Sample logins: sample.doctor, sample.admin, {', '.join(logins)}")
