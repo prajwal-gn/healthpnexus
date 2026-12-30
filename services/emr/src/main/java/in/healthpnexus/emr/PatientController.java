@@ -1,6 +1,7 @@
 package in.healthpnexus.emr;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -33,22 +34,41 @@ public class PatientController {
         return Map.of("id", id);
     }
 
-    private static NewPatient validate(NewPatient p) {
-        String name = p.name() == null ? "" : p.name().strip();
-        String mobile = p.mobile() == null ? "" : p.mobile().replaceAll("[ -]", "");
+    record SearchRequest(String mobile) {
+    }
+
+    /** POST, so that the phone number does not appear in URLs or access logs. */
+    @PostMapping("/api/patients/search")
+    List<Map<String, String>> search(Authentication auth, @RequestBody SearchRequest request) {
+        List<Map<String, String>> found = patients.findByMobile(mobile(request.mobile()));
+        log.info("patient search by={} results={}", auth.getName(), found.size());
+        return found;
+    }
+
+    /** Returns the number as +91XXXXXXXXXX, or rejects the request. */
+    private static String mobile(String value) {
+        String mobile = value == null ? "" : value.replaceAll("[ -]", "");
         if (mobile.startsWith("+91")) {
             mobile = mobile.substring(3);
         }
+        if (!mobile.matches("[6-9][0-9]{9}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return "+91" + mobile;
+    }
+
+    private static NewPatient validate(NewPatient p) {
+        String name = p.name() == null ? "" : p.name().strip();
+        String mobile = mobile(p.mobile());
         String abha = p.abhaNumber() == null || p.abhaNumber().isBlank()
                 ? null : p.abhaNumber().replaceAll("[ -]", "");
         LocalDate today = LocalDate.now();
         if (name.isEmpty() || name.length() > 200 || p.gender() == null
                 || p.birthDate() == null || p.birthDate().isAfter(today)
                 || p.birthDate().isBefore(today.minusYears(130))
-                || !mobile.matches("[6-9][0-9]{9}")
                 || (abha != null && !abha.matches("[0-9]{14}"))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return new NewPatient(name, p.gender(), p.birthDate(), "+91" + mobile, abha);
+        return new NewPatient(name, p.gender(), p.birthDate(), mobile, abha);
     }
 }

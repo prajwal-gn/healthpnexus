@@ -3,6 +3,7 @@ package in.healthpnexus.emr;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -53,6 +54,30 @@ public class FhirPatients {
         } catch (RestClientException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "FHIR server request failed", e);
         }
+    }
+
+    /** Patients with this mobile number. Only what is needed to pick the right person. */
+    public List<Map<String, String>> findByMobile(String mobile) {
+        try {
+            Map<String, Object> bundle = fhir.get()
+                    .uri("/Patient?phone={mobile}&_count=20", mobile)
+                    .header("Cache-Control", "no-cache")
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<Map<String, Object>>() { });
+            return bundle.get("entry") instanceof List<?> entries
+                    ? entries.stream().map(e -> summary((Map<?, ?>) ((Map<?, ?>) e).get("resource"))).toList()
+                    : List.of();
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "FHIR server request failed", e);
+        }
+    }
+
+    private static Map<String, String> summary(Map<?, ?> patient) {
+        String name = patient.get("name") instanceof List<?> names && !names.isEmpty()
+                && names.get(0) instanceof Map<?, ?> first ? Objects.toString(first.get("text"), "") : "";
+        return Map.of("id", Objects.toString(patient.get("id"), ""), "name", name,
+                "gender", Objects.toString(patient.get("gender"), ""),
+                "birthDate", Objects.toString(patient.get("birthDate"), ""));
     }
 
     static Map<String, Object> toFhir(NewPatient patient) {
