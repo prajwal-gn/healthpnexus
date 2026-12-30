@@ -1,16 +1,19 @@
 package in.healthpnexus.access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -32,6 +36,29 @@ class ConsentTest {
 
     final String patient = UUID.randomUUID().toString();
     final String doctor = UUID.randomUUID().toString();
+
+    @MockitoBean
+    PatientRecords records;
+
+    final UUID clinic = UUID.randomUUID();
+    final String record = UUID.randomUUID().toString();
+
+    @BeforeEach
+    void sharedClinic() {
+        when(records.recordId(patient)).thenReturn(Optional.of(record));
+        db.sql("INSERT INTO clinician (user_id, name, speciality) VALUES (?, 'Dr Test', '')")
+                .param(doctor).update();
+        db.sql("INSERT INTO clinic (id, name) VALUES (?, ?)").params(clinic, clinic.toString()).update();
+        db.sql("INSERT INTO clinic_staff (clinic_id, user_id) VALUES (?, ?)").params(clinic, doctor).update();
+        db.sql("INSERT INTO clinic_patient (clinic_id, patient_id) VALUES (?, ?)").params(clinic, record).update();
+    }
+
+    @Test
+    void consentAloneIsNotEnough() throws Exception {
+        grant("EVERYTHING");
+        db.sql("DELETE FROM clinic_patient WHERE clinic_id = ?").param(clinic).update();
+        expectAllowed("EVERYTHING", false);
+    }
 
     @Test
     void noConsentMeansNoAccess() throws Exception {

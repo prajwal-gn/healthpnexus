@@ -239,6 +239,7 @@ Authorization: Bearer <access-token>
 
 - No consent means no access.
 - Only the patient can grant or withdraw consent.
+- The clinician and the patient must also be in the same clinic.
 - Withdrawal applies to the next request.
 - Reading a record or document requires consent with purpose `TREATMENT` and scope `EVERYTHING`.
 - Records of patients under 18 cannot be read because guardian consent is not implemented.

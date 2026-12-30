@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Clinics, their clinicians and their patients. This records who belongs where; it does not
- * grant or restrict access to patient data.
+ * Clinics, their clinicians and their patients. Being in a clinic grants nothing by itself, but
+ * consent only works for a clinician who shares a clinic with the patient.
  */
 @RestController
 public class ClinicController {

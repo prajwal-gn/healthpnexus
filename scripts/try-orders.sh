@@ -64,6 +64,9 @@ want "admin lists the doctor" 204 "$(send "$ADMIN" PUT $ACCESS/admin/clinicians/
 want "patient sees clinicians" 200 "$(send "$PATIENT" GET $ACCESS/clinicians)"
 want "doctor is in the list" True \
   "$(python3 -c 'import sys,json; print(any(c["userId"] == sys.argv[2] for c in json.load(open(sys.argv[1]))))' "$OUT" "$DOCTOR_ID")"
+want "create a clinic" 201 "$(send "$ADMIN" POST $ACCESS/admin/clinics "{\"name\":\"Test Clinic $NAME\"}")"
+CLINIC=$(field id < "$OUT")
+want "add the doctor to the clinic" 204 "$(send "$ADMIN" PUT $ACCESS/admin/clinics/$CLINIC/staff/$DOCTOR_ID)"
 ORDERS=http://localhost:8095/api/patients/$ID/orders
 CBC='{"test":"Complete blood count","note":"fasting not needed"}'
 
@@ -71,6 +74,9 @@ want "no order without consent" 403 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
 want "patient grants consent" 201 "$(send "$PATIENT" POST $ACCESS/consents \
   "{\"granteeId\":\"$DOCTOR_ID\",\"purpose\":\"TREATMENT\",\"scope\":\"EVERYTHING\",\"validDays\":1}")"
 CONSENT=$(field id < "$OUT")
+want "consent alone is not enough" 403 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
+want "assign the patient to the clinic" 204 \
+  "$(send "$ADMIN" PUT $ACCESS/admin/clinics/$CLINIC/patients/$ID "{\"clinicianId\":\"$DOCTOR_ID\"}")"
 want "order a blood count" 201 "$(send "$DOCTOR" POST $ORDERS "$CBC")"; FIRST=$(field id < "$OUT")
 want "order a lipid profile" 201 "$(send "$DOCTOR" POST $ORDERS '{"test":"Lipid profile"}')"; SECOND=$(field id < "$OUT")
 want "list orders" 200 "$(send "$DOCTOR" GET $ORDERS)"

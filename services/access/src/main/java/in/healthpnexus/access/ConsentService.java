@@ -16,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ConsentService {
     private final JdbcClient db;
 
-    public ConsentService(JdbcClient db) {
+    private final PatientRecords records;
+
+    public ConsentService(JdbcClient db, PatientRecords records) {
         this.db = db;
+        this.records = records;
     }
 
     public Consent grant(String patientId, String granteeId, Purpose purpose, DataScope scope, int validDays) {
@@ -63,7 +66,7 @@ public class ConsentService {
                 .update() > 0;
     }
 
-    /** Denies unless an active consent matches. Every decision is recorded. */
+    /** Denies unless an active consent matches and both are in one clinic. Every decision is recorded. */
     @Transactional
     public boolean check(String requesterId, String patientId, Purpose purpose, DataScope scope) {
         OffsetDateTime now = now();
@@ -80,6 +83,7 @@ public class ConsentService {
                 .param("now", now)
                 .query((rs, row) -> rs.getObject("id", UUID.class))
                 .optional();
+        boolean allowed = consentId.isPresent() && sharesClinic(requesterId, patientId);
 
         db.sql("""
                 INSERT INTO access_decision
@@ -89,11 +93,24 @@ public class ConsentService {
                 .param("patient", patientId)
                 .param("purpose", purpose.name())
                 .param("scope", scope.name())
-                .param("allowed", consentId.isPresent())
+                .param("allowed", allowed)
                 .param("consent", consentId.orElse(null))
                 .param("now", now)
                 .update();
-        return consentId.isPresent();
+        return allowed;
+    }
+
+    private boolean sharesClinic(String clinicianId, String patientUserId) {
+        return records.recordId(patientUserId)
+                .map(recordId -> db.sql("""
+                        SELECT COUNT(*) FROM clinic_staff s
+                        JOIN clinic_patient p ON p.clinic_id = s.clinic_id
+                        WHERE s.user_id = :clinician AND p.patient_id = :record""")
+                        .param("clinician", clinicianId)
+                        .param("record", recordId)
+                        .query(Integer.class)
+                        .single() > 0)
+                .orElse(false);
     }
 
     private static OffsetDateTime now() {
