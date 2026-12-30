@@ -34,5 +34,23 @@
         "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
       }
     ]
+  },
+  {
+    "id": "f51f278a-7498-4df6-a695-abc92eb41838",
+    "name": "Sample Clinic f91355",
+    "patients": [
+      {
+        "patientId": "1177",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      },
+      {
+        "patientId": "1189",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      },
+      {
+        "patientId": "1195",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      }
+    ]
   }
 ]

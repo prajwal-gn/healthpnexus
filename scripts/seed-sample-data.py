@@ -144,15 +144,30 @@ def main():
         call("link patient login", 204, admin, "POST", f"{EMR}/patients/{pid}/login-link", {"userId": user_id})
         call("assign patient to the clinic", 204, admin, "PUT",
              f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}", {"clinicianId": doctor_id})
-        call("record a visit", 201, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
-             {"type": "outpatient", "reason": "Tiredness for two weeks"})
+        visit = call("record a visit", 201, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
+             {"type": "outpatient", "reason": "Tiredness for two weeks"})["id"]
+        notes = f"{EMR}/patients/{pid}/encounters/{visit}"
+        intake = {"complaint": "Tiredness", "temperatureC": 36.8, "pulse": 78, "systolic": 118,
+                  "diastolic": 76, "oxygenSaturation": 98, "weightKg": 61.5, "allergies": "None known"}
 
         if not consents:
+            call("intake is refused without consent", 403, doctor, "POST", f"{notes}/intake", intake)
             call("record is refused without consent", 403, doctor, "GET", f"{EMR}/patients/{pid}/record")
             continue
         call("patient grants consent", 201, patient_token, "POST", f"{ACCESS}/consents",
              {"granteeId": doctor_id, "purpose": "TREATMENT", "scope": "EVERYTHING", "validDays": 30})
         base = f"/patients/{pid}"
+        call("save intake", 201, doctor, "POST", f"{notes}/intake", intake)
+        call("second intake is refused", 409, doctor, "POST", f"{notes}/intake", intake)
+        assessment = call("save assessment", 201, doctor, "POST", f"{notes}/assessments",
+                          {"notes": "Likely low iron", "plan": "Order blood tests"})["id"]
+        call("add an addendum", 201, doctor, "POST", f"{EMR}{base}/assessments/{assessment}/addenda",
+             {"text": "Patient also reports headaches"})
+        saved = call("read visit notes", 200, doctor, "GET", f"{notes}/notes")
+        require("notes include the addendum",
+                saved["intake"] is not None and len(saved["assessments"][0]["addenda"]) == 1)
+        if number == 1:
+            save("visit-notes", saved)
         call("order a lipid profile", 201, doctor, "POST", f"{ORDERS}{base}/orders", {"test": "Lipid profile"})
 
         if number == 1:

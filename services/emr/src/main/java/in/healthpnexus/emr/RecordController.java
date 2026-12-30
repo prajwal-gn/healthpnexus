@@ -77,7 +77,7 @@ public class RecordController {
     }
 
     /** A missing or incomplete date of birth counts as not adult. */
-    private static boolean isAdult(Object birthDate) {
+    static boolean isAdult(Object birthDate) {
         try {
             LocalDate born = LocalDate.parse(String.valueOf(birthDate));
             return Period.between(born, LocalDate.now(ZoneId.of("Asia/Kolkata"))).getYears() >= 18;

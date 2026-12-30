@@ -227,6 +227,10 @@ Authorization: Bearer <access-token>
 | EMR | `POST /api/patients/{id}/login-link` | Admin |
 | EMR | `POST /api/patients/{id}/encounters` | Clinician |
 | EMR | `GET /api/patients/{id}/record` | Clinician, with consent |
+| EMR | `POST /api/patients/{id}/encounters/{encounterId}/intake` | Clinician, with consent |
+| EMR | `POST /api/patients/{id}/encounters/{encounterId}/assessments` | Clinician, with consent |
+| EMR | `POST /api/patients/{id}/assessments/{assessmentId}/addenda` | Clinician, with consent |
+| EMR | `GET /api/patients/{id}/encounters/{encounterId}/notes` | Clinician, with consent |
 | Files | `POST /api/patients/{id}/documents` | Clinician |
 | Files | `GET /api/patients/{id}/documents` | Clinician, with consent |
 | Files | `GET /api/patients/{id}/documents/{docId}/content` | Clinician, with consent |

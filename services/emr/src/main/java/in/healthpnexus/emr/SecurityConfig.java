@@ -21,6 +21,8 @@ public class SecurityConfig {
                     .requestMatchers("/api/patients/*/encounters").hasRole("clinician")
                     .requestMatchers("/api/patients/*/login-link").hasRole("admin")
                     .requestMatchers("/api/patients/*/record").hasRole("clinician")
+                    .requestMatchers("/api/patients/*/encounters/**", "/api/patients/*/assessments/**")
+                        .hasRole("clinician")
                     .requestMatchers("/api/patients/**").hasAnyRole("clinician", "admin")
                     .anyRequest().denyAll())
             // Callers send a bearer token, never a cookie, so CSRF protection is not needed.
