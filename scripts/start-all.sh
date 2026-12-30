@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the containers and all six services. Ctrl+C stops the services.
+# Starts the containers and all seven services. Ctrl+C stops the services.
 # Run from anywhere inside the repository. Logs are kept in /tmp/healthpnexus-logs.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
@@ -10,7 +10,7 @@ mkdir -p "$LOGS"
 (cd "$ROOT/infra" && docker compose up -d)
 
 # stop old copies of these services, so none of them runs outdated code
-for port in 8090 8091 8092 8093 8094 8095; do fuser -k "$port/tcp" >/dev/null 2>&1 || true; done
+for port in 8090 8091 8092 8093 8094 8095 8096; do fuser -k "$port/tcp" >/dev/null 2>&1 || true; done
 sleep 2
 
 trap 'trap - INT TERM EXIT; echo; echo "Stopping services..."; kill 0' INT TERM EXIT
@@ -38,7 +38,7 @@ done
 (cd "$ROOT/services/draft-facts" && exec .venv/bin/uvicorn app.main:build --factory --port 8093) >"$LOGS/draft-facts.log" 2>&1 &
 wait_for draft-facts 8093
 
-for service in verification:8094 orders:8095; do
+for service in verification:8094 orders:8095 patient-graph:8096; do
   java_service "${service%:*}"
   wait_for "${service%:*}" "${service#*:}"
 done

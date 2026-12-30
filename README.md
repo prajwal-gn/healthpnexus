@@ -14,7 +14,7 @@ A modular healthcare platform built as independent services that share one login
 | Draft Facts | Rule-based lab result extraction, saved as drafts |
 | Verification | Clinician review; approved results saved to FHIR with provenance |
 | Orders | Lab test orders: create, complete, cancel |
-| Patient Graph | Planned |
+| Patient Graph | Read-only view of how a patient's visits, notes, orders and results connect |
 | Digital Twin | Planned |
 
 A gateway, shared audit service and event system are not built yet.
@@ -65,6 +65,7 @@ healthpnexus/
 | Draft Facts service | http://localhost:8093 |
 | Verification service | http://localhost:8094 |
 | Orders service | http://localhost:8095 |
+| Patient Graph service | http://localhost:8096 |
 | PostgreSQL | localhost:5433 |
 | SeaweedFS S3 | http://localhost:8333 |
 
@@ -239,6 +240,7 @@ Authorization: Bearer <access-token>
 | Orders | `GET /api/patients/{id}/orders` | Clinician, with consent |
 | Orders | `POST /api/patients/{id}/orders/{orderId}/sign` | The ordering clinician, with consent |
 | Orders | `POST /api/patients/{id}/orders/{orderId}/status` | Clinician, with consent |
+| Patient Graph | `GET /api/patients/{id}/graph` | Clinician, with consent |
 
 ## Consent Rules
 
