@@ -94,3 +94,20 @@ def test_rejects_missing_forged_expired_and_wrong_role():
 ])
 def test_refuses_documents_it_should_not_read(options, expected):
     assert client(**options).post(URL, headers=token()).status_code == expected
+
+
+class DecidingStore(MemoryStore):
+    def set_status(self, patient_id, draft_id, status):
+        return draft_id == 1
+
+
+@pytest.mark.parametrize("consent,draft,status,expected", [
+    (True, 1, "approved", 204),
+    (True, 2, "approved", 409),
+    (True, 1, "anything", 422),
+    (False, 1, "approved", 403),
+])
+def test_recording_a_decision(consent, draft, status, expected):
+    api = client(consent=consent, store=DecidingStore())
+    response = api.post(f"/api/patients/1/drafts/{draft}/status", json={"status": status}, headers=token())
+    assert response.status_code == expected

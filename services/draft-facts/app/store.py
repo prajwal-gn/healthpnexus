@@ -47,6 +47,15 @@ class PostgresStore:
                        ON CONFLICT (document_id, line_number) DO NOTHING""",
                     asdict(fact) | {"patient": patient_id, "document": document_id, "user": user_id})
 
+    def set_status(self, patient_id: str, draft_id: int, status: str) -> bool:
+        """A decided draft cannot be decided differently."""
+        with self._connect() as db:
+            done = db.execute(
+                """UPDATE draft_fact SET status = %(status)s
+                   WHERE id = %(id)s AND patient_id = %(patient)s AND status IN ('draft', %(status)s)""",
+                {"status": status, "id": draft_id, "patient": patient_id})
+            return done.rowcount == 1
+
     def list(self, patient_id: str) -> list[dict]:
         with self._connect() as db:
             return db.execute(

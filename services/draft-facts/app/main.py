@@ -1,10 +1,11 @@
 import logging
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi import Path as PathParam
+from pydantic import BaseModel
 
 from .auth import ClinicianOnly, User, keycloak_keys
 from .extract import UnreadableReport, parse_lines, pdf_text
@@ -13,6 +14,10 @@ from .store import PostgresStore
 
 log = logging.getLogger("uvicorn.error")
 Id = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+
+
+class Decision(BaseModel):
+    status: Literal["approved", "rejected"]
 
 
 def create_app(verify: ClinicianOnly, files: FileStorage, store) -> FastAPI:
@@ -46,6 +51,12 @@ def create_app(verify: ClinicianOnly, files: FileStorage, store) -> FastAPI:
     def drafts(patient_id: Id, user: Clinician):
         files.documents(patient_id, user.token)  # raises unless consent is in place
         return store.list(patient_id)
+
+    @app.post("/api/patients/{patient_id}/drafts/{draft_id}/status", status_code=204)
+    def decide(patient_id: Id, draft_id: int, decision: Decision, user: Clinician):
+        files.documents(patient_id, user.token)  # raises unless consent is in place
+        if not store.set_status(patient_id, draft_id, decision.status):
+            raise HTTPException(409)
 
     return app
 

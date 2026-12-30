@@ -1,4 +1,3 @@
-
 server:
   port: 8094
   address: 127.0.0.1
@@ -6,18 +5,12 @@ server:
 spring:
   application:
     name: verification-service
-
   config:
     import: "optional:file:../../infra/.env[.properties]"
-
   datasource:
     url: jdbc:postgresql://localhost:5433/verification_db
     username: verification_svc
     password: ${VERIFICATION_DB_PASSWORD}
-
-  flyway:
-    enabled: true
-
   security:
     oauth2:
       resourceserver:
@@ -26,3 +19,7 @@ spring:
 
 draft-facts:
   base-url: http://localhost:8093
+file-storage:
+  base-url: http://localhost:8092
+fhir:
+  base-url: http://localhost:8082/fhir

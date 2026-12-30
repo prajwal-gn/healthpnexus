@@ -12,7 +12,7 @@ A modular healthcare platform built as independent services that share one login
 | EMR | Patient registration, encounters, consent-checked record view |
 | File Storage | Upload, consent-checked download, document versions |
 | Draft Facts | Rule-based lab result extraction, saved as drafts |
-| Verification | In progress: review decisions, not yet written to FHIR |
+| Verification | Clinician review; approved results saved to FHIR with provenance |
 | Orders | Planned |
 | Patient Graph | Planned |
 | Digital Twin | Planned |
@@ -243,3 +243,13 @@ Authorization: Bearer <access-token>
 - FHIR is configured for R4.
 - The local EMR service uses `http://localhost:8082/fhir` as its FHIR base URL.
 - Infrastructure configuration is maintained in `infra/compose.yaml` and `infra/compose.override.yaml`.
+
+## Verification service
+
+From `services/verification`: `mvn spring-boot:run` (port 8094).
+
+Routes are under `/api/patients/{id}/verification-cases`, for clinicians with consent:
+list, get, `/{caseId}/history`, `/{caseId}/correct`, `/{caseId}/approve`, `/{caseId}/reject`.
+
+Approval needs `patientMatches: true` and `collectedOn` (the date the sample was taken).
+Results are saved without standard test codes (LOINC).

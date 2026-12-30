@@ -87,6 +87,18 @@ public class FhirRecords {
         }
     }
 
+    /** The 100 most recent verified results. */
+    public List<Object> observations(String patientId) {
+        try {
+            Map<String, Object> bundle = fhir.get()
+                    .uri("/Observation?subject={subject}&_sort=-date&_count=100", "Patient/" + patientId)
+                    .retrieve().body(JSON);
+            return entries(bundle).stream().<Object>map(e -> ((Map<?, ?>) e).get("resource")).toList();
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
     static Optional<String> linkedUser(Map<String, Object> patient) {
         if (patient.get("identifier") instanceof List<?> identifiers) {
             for (Object item : identifiers) {

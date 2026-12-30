@@ -56,7 +56,8 @@ public class RecordController {
         if (!allowed) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        return Map.of("patient", patient, "encounters", records.encounters(patientId));
+        return Map.of("patient", patient, "encounters", records.encounters(patientId),
+                "observations", records.observations(patientId));
     }
 
     private Map<String, Object> load(String patientId) {

@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:verification;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  flyway:
+    locations: classpath:db/h2

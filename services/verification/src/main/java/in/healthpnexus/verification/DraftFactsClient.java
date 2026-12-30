@@ -1,8 +1,7 @@
-
-
 package in.healthpnexus.verification;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -13,26 +12,27 @@ import org.springframework.web.client.RestClient;
 
 @Component
 public class DraftFactsClient {
+    private final RestClient client;
 
-    private final RestClient restClient;
-
-    public DraftFactsClient(
-            @Value("${draft-facts.base-url}") String baseUrl) {
-
-        this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .build();
+    public DraftFactsClient(@Value("${draft-facts.base-url}") String baseUrl) {
+        this.client = Remote.client(baseUrl);
     }
 
-    public List<DraftFact> getDrafts(
-            String patientId,
-            String bearerToken) {
-
-        return restClient.get()
+    public List<DraftFact> getDrafts(String patientId, String bearerToken) {
+        return Remote.call(() -> client.get()
                 .uri("/api/patients/{patientId}/drafts", patientId)
                 .header(HttpHeaders.AUTHORIZATION, bearerToken)
-                .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
-                .body(new ParameterizedTypeReference<List<DraftFact>>() {});
+                .body(new ParameterizedTypeReference<List<DraftFact>>() { }));
+    }
+
+    public void setStatus(String patientId, long draftId, String status, String bearerToken) {
+        Remote.call(() -> client.post()
+                .uri("/api/patients/{patientId}/drafts/{draftId}/status", patientId, draftId)
+                .header(HttpHeaders.AUTHORIZATION, bearerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("status", status))
+                .retrieve()
+                .toBodilessEntity());
     }
 }
