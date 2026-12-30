@@ -14,3 +14,7 @@ psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -v dp="$DRAFTS_DB_PASSWORD" <<'SQL'
 CREATE USER drafts_svc PASSWORD :'dp';
 CREATE DATABASE drafts_db OWNER drafts_svc;
 SQL
+psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -v vp="$VERIFICATION_DB_PASSWORD" <<'SQL'
+CREATE USER verification_svc PASSWORD :'vp';
+CREATE DATABASE verification_db OWNER verification_svc;
+SQL

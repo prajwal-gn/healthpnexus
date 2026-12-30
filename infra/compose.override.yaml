@@ -4,6 +4,7 @@ services:
     environment:
       ACCESS_DB_PASSWORD: ${ACCESS_DB_PASSWORD}
       DRAFTS_DB_PASSWORD: ${DRAFTS_DB_PASSWORD}
+      VERIFICATION_DB_PASSWORD: ${VERIFICATION_DB_PASSWORD}
   keycloak:
     command: start-dev --import-realm
     volumes:

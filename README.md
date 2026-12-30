@@ -1,6 +1,3 @@
-
-
-cat > README.md <<'EOF'
 # HealthPNexus
 
 A modular healthcare platform built as independent services that share one login, one patient record and one consent model. Clinical data is stored using **FHIR R4**.
@@ -15,7 +12,7 @@ A modular healthcare platform built as independent services that share one login
 | EMR | Patient registration, encounters, consent-checked record view |
 | File Storage | Upload, consent-checked download, document versions |
 | Draft Facts | Rule-based lab result extraction, saved as drafts |
-| Verification | Planned |
+| Verification | In progress: review decisions, not yet written to FHIR |
 | Orders | Planned |
 | Patient Graph | Planned |
 | Digital Twin | Planned |
@@ -66,6 +63,7 @@ healthpnexus/
 | Access service | http://localhost:8090 |
 | File Storage service | http://localhost:8092 |
 | Draft Facts service | http://localhost:8093 |
+| Verification service | http://localhost:8094 |
 | PostgreSQL | localhost:5433 |
 | SeaweedFS S3 | http://localhost:8333 |
 
@@ -94,6 +92,7 @@ KC_DB_PASSWORD=$(openssl rand -hex 16)
 KC_ADMIN_PASSWORD=$(openssl rand -hex 16)
 ACCESS_DB_PASSWORD=$(openssl rand -hex 16)
 DRAFTS_DB_PASSWORD=$(openssl rand -hex 16)
+VERIFICATION_DB_PASSWORD=$(openssl rand -hex 16)
 S3_ACCESS_KEY=$(openssl rand -hex 12)
 S3_SECRET_KEY=$(openssl rand -hex 24)
 EOF
@@ -108,17 +107,13 @@ Database passwords are applied when the database is first initialized.
 From the repository root:
 
 ```bash
-docker compose --env-file infra/.env \
-  -f infra/compose.yaml \
-  up -d
+cd infra && docker compose up -d
 ```
 
 Check running containers:
 
 ```bash
-docker compose --env-file infra/.env \
-  -f infra/compose.yaml \
-  ps
+docker compose ps
 ```
 
 The first startup may take a few minutes.
@@ -248,4 +243,3 @@ Authorization: Bearer <access-token>
 - FHIR is configured for R4.
 - The local EMR service uses `http://localhost:8082/fhir` as its FHIR base URL.
 - Infrastructure configuration is maintained in `infra/compose.yaml` and `infra/compose.override.yaml`.
-EOF
