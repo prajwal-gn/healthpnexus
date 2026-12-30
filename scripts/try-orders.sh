@@ -49,9 +49,15 @@ ACCESS=http://localhost:8090/api
 
 want "find doctor id" 200 "$(send "$DOCTOR" GET $ACCESS/me)"; DOCTOR_ID=$(field userId < "$OUT")
 want "find patient login id" 200 "$(send "$PATIENT" GET $ACCESS/me)"; USER_ID=$(field userId < "$OUT")
+# a new number each run, so that earlier test patients do not fill the search results
+MOBILE="9$(printf '%09d' $((RANDOM * RANDOM % 1000000000)))"
 want "register patient" 201 "$(send "$DOCTOR" POST $EMR/patients \
-  '{"name":"Test Patient","gender":"female","birthDate":"1990-05-05","mobile":"9876543210"}')"
+  "{\"name\":\"Test Patient\",\"gender\":\"female\",\"birthDate\":\"1990-05-05\",\"mobile\":\"$MOBILE\"}")"
 ID=$(field id < "$OUT")
+want "search by mobile" 200 "$(send "$DOCTOR" POST $EMR/patients/search "{\"mobile\":\"$MOBILE\"}")"
+want "search finds the patient" True \
+  "$(python3 -c 'import sys,json; print(any(p["id"] == sys.argv[2] for p in json.load(open(sys.argv[1]))))' "$OUT" "$ID")"
+want "patient cannot search" 403 "$(send "$PATIENT" POST $EMR/patients/search "{\"mobile\":\"$MOBILE\"}")"
 want "link patient login" 204 "$(send "$ADMIN" POST $EMR/patients/$ID/login-link "{\"userId\":\"$USER_ID\"}")"
 ORDERS=http://localhost:8095/api/patients/$ID/orders
 CBC='{"test":"Complete blood count","note":"fasting not needed"}'
