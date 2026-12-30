@@ -45,7 +45,8 @@ public class VerificationController {
     public VerificationCase approve(@PathVariable String patientId, @PathVariable Long id,
                                     @RequestBody ApprovalRequest request, @AuthenticationPrincipal Jwt jwt) {
         VerificationCase decided = service.approve(check(patientId), id, jwt.getSubject(), bearer(jwt),
-                request.patientMatches(), request.collectedOn(), request.reason());
+                request.patientMatches(), request.collectedOn(), request.reason(),
+                request.reviewedValue(), request.reviewedUnit());
         service.tellDraftFacts(decided, bearer(jwt));
         return decided;
     }
@@ -77,7 +78,8 @@ public class VerificationController {
         return "Bearer " + jwt.getTokenValue();
     }
 
-    public record ApprovalRequest(boolean patientMatches, LocalDate collectedOn, String reason) {
+    public record ApprovalRequest(boolean patientMatches, LocalDate collectedOn, String reason,
+                                  String reviewedValue, String reviewedUnit) {
     }
 
     public record DecisionRequest(String reason) {

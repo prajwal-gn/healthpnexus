@@ -159,11 +159,13 @@ def main():
             by_test = {c["originalTest"]: c["id"] for c in cases}
             approval = {"patientMatches": True, "collectedOn": yesterday}
             call("approve haemoglobin", 200, doctor, "POST",
-                 f"{cases_url}/{by_test['Haemoglobin']}/approve", approval)
+                 f"{cases_url}/{by_test['Haemoglobin']}/approve",
+                 {**approval, "reviewedValue": "10.2", "reviewedUnit": "g/dL"})
             glucose = f"{cases_url}/{by_test['Fasting Glucose']}"
             call("correct glucose", 200, doctor, "POST", f"{glucose}/correct",
                  {"correctedValue": "101", "reason": "Sample correction"})
-            call("approve glucose", 200, doctor, "POST", f"{glucose}/approve", approval)
+            call("approve glucose", 200, doctor, "POST", f"{glucose}/approve",
+                 {**approval, "reviewedValue": "101", "reviewedUnit": "mg/dL"})
             call("complete the blood count", 204, doctor, "POST", f"{ORDERS}{base}/orders/{cbc}/status",
                  {"status": "completed"})
 

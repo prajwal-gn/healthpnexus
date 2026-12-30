@@ -40,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 @SpringBootTest
 @AutoConfigureMockMvc
 class VerificationTest {
-    private static final String APPROVE = "{\"patientMatches\":true,\"collectedOn\":\"2026-05-01\"}";
+    private static final String APPROVE = approval("10.2");
 
     @Autowired
     MockMvc mvc;
@@ -84,11 +84,21 @@ class VerificationTest {
     void correctedValueIsSavedWithTheExtractedOne() throws Exception {
         int id = givenCase(true);
         send(id, "correct", "{\"correctedValue\":\"12.0\"}").andExpect(status().isOk());
-        send(id, "approve", APPROVE).andExpect(status().isOk());
+        send(id, "approve", approval("12.0")).andExpect(status().isOk());
         var saved = ArgumentCaptor.forClass(VerifiedResult.class);
         verify(fhir).save(saved.capture());
         assertEquals(new BigDecimal("12.0"), saved.getValue().value());
         assertEquals("10.2 g/dL", saved.getValue().extractedAs());
+    }
+
+    @Test
+    void valueCorrectedSinceReviewCannotBeApproved() throws Exception {
+        int id = givenCase(true);
+        send(id, "correct", "{\"correctedValue\":\"12.0\"}").andExpect(status().isOk());
+        send(id, "approve", APPROVE).andExpect(status().isConflict());
+        verifyNoInteractions(fhir);
+        mvc.perform(get(base + "/" + id).with(role("clinician")))
+                .andExpect(jsonPath("$.status").value("CORRECTION_PENDING"));
     }
 
     @Test
@@ -136,6 +146,11 @@ class VerificationTest {
         assertEquals("final", observation.get("status"));
         assertEquals("2026-05-01", observation.get("effectiveDateTime"));
         assertEquals(Map.of("reference", "Patient/2"), observation.get("subject"));
+    }
+
+    private static String approval(String value) {
+        return "{\"patientMatches\":true,\"collectedOn\":\"2026-05-01\",\"reviewedValue\":\""
+                + value + "\",\"reviewedUnit\":\"g/dL\"}";
     }
 
     private int givenCase(boolean current) throws Exception {

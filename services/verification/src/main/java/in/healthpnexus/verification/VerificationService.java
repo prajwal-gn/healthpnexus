@@ -113,11 +113,15 @@ public class VerificationService {
     /** The case is marked approved only if the FHIR record accepts the result. */
     @Transactional
     public VerificationCase approve(String patientId, Long id, String clinicianId, String token,
-                                    boolean patientMatches, LocalDate collectedOn, String reason) {
+                                    boolean patientMatches, LocalDate collectedOn, String reason,
+                                    String reviewedValue, String reviewedUnit) {
         if (!patientMatches || collectedOn == null
                 || collectedOn.isAfter(LocalDate.now(ZoneId.of("Asia/Kolkata")))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Confirm the patient and give the collection date");
+        }
+        if (reviewedValue == null || reviewedUnit == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send the value and unit you reviewed");
         }
         VerificationCase before = getCaseForPatient(patientId, id, token);
         if (!documents.isCurrent(patientId, before.documentId(), token)) {
@@ -130,6 +134,10 @@ public class VerificationService {
 
         String value = Objects.requireNonNullElse(current.correctedValue(), current.originalValue());
         String unit = Objects.requireNonNullElse(current.correctedUnit(), current.originalUnit());
+        // Someone else may have corrected the result after this clinician last saw it.
+        if (!value.equals(reviewedValue) || !unit.equals(reviewedUnit)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The result changed. Review it again");
+        }
         boolean sameUnit = unit.equals(current.originalUnit());
         boolean corrected = current.correctedValue() != null;
 

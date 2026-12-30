@@ -266,5 +266,6 @@ From `services/verification`: `mvn spring-boot:run` (port 8094).
 Routes are under `/api/patients/{id}/verification-cases`, for clinicians with consent:
 list, get, `/{caseId}/history`, `/{caseId}/correct`, `/{caseId}/approve`, `/{caseId}/reject`.
 
-Approval needs `patientMatches: true` and `collectedOn` (the date the sample was taken).
+Approval needs `patientMatches: true`, `collectedOn` (the date the sample was taken), and
+`reviewedValue` and `reviewedUnit` as shown to the clinician. A changed result returns 409.
 Results are saved without standard test codes (LOINC).
