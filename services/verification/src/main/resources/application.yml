@@ -1,0 +1,28 @@
+
+server:
+  port: 8094
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: verification-service
+
+  config:
+    import: "optional:file:../../infra/.env[.properties]"
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/verification_db
+    username: verification_svc
+    password: ${VERIFICATION_DB_PASSWORD}
+
+  flyway:
+    enabled: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/healthpnexus
+
+draft-facts:
+  base-url: http://localhost:8093
