@@ -137,6 +137,7 @@ def main():
         patient_token = token(login)
         user_id = call("read patient profile", 200, patient_token, "GET", f"{ACCESS}/me")["userId"]
         mobile = f"9{random.randrange(10**9):09d}"
+        print(f"Mobile for search: {mobile}")
         pid = call("register patient", 201, doctor, "POST", f"{EMR}/patients",
                    {"name": name, "gender": gender, "birthDate": born, "mobile": mobile})["id"]
         found = call("search by mobile", 200, doctor, "POST", f"{EMR}/patients/search", {"mobile": mobile})

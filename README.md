@@ -296,7 +296,7 @@ Results are saved without standard test codes (LOINC).
 
 ## Web app
 
-Sign-in and role display so far. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
+Clinicians can search patients and view the summary and record. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
 
 ```bash
 cd web
