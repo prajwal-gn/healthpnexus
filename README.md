@@ -293,3 +293,16 @@ list, get, `/{caseId}/history`, `/{caseId}/correct`, `/{caseId}/approve`, `/{cas
 Approval needs `patientMatches: true`, `collectedOn` (the date the sample was taken), and
 `reviewedValue` and `reviewedUnit` as shown to the clinician. A changed result returns 409.
 Results are saved without standard test codes (LOINC).
+
+## Web app
+
+Sign-in and role display so far. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Demo users are created by `python3 scripts/seed-sample-data.py`,
+which prints their usernames and password.
