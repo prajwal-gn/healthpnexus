@@ -40,8 +40,8 @@ jobs:
           cache: maven
           cache-dependency-path: services/${{ matrix.service }}/pom.xml
           server-id: github
-          server-username: GITHUB_ACTOR
-          server-password: GH_PACKAGES_TOKEN
+          server-username: ${{ github.actor }}
+          server-password: ${{ secrets.GITHUB_TOKEN }}
 
       - run: mvn -B -ntp test
 
