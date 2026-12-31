@@ -263,6 +263,9 @@ input returns 422. Errors from this service look like
 
 ## Consent Rules
 
+- A patient can consent to a clinic. That covers its clinicians and nurses assigned to the patient
+  (`PUT`, `DELETE /api/admin/clinics/{clinicId}/patients/{patientId}/assignments/{userId}`).
+
 - No consent means no access.
 - Only the patient can grant or withdraw consent.
 - The clinician and the patient must also be in the same clinic.

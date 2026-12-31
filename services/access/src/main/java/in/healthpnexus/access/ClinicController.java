@@ -2,6 +2,7 @@ package in.healthpnexus.access;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -34,6 +35,15 @@ public class ClinicController {
 
     record Assignment(UUID clinicianId) {
     }
+
+    record StaffRole(String role) {
+    }
+
+    record ClinicName(UUID id, String name) {
+    }
+
+    private static final Set<String> ROLES =
+            Set.of("front_desk", "nurse", "clinician", "lab_staff", "clinic_admin");
 
     record Patient(String patientId, String clinicianId) {
     }
@@ -73,7 +83,12 @@ public class ClinicController {
     @PutMapping("/api/admin/clinics/{clinicId}/staff/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    void addStaff(Authentication auth, @PathVariable UUID clinicId, @PathVariable UUID userId) {
+    void addStaff(Authentication auth, @PathVariable UUID clinicId, @PathVariable UUID userId,
+                  @RequestBody(required = false) StaffRole request) {
+        String role = request == null || request.role() == null ? null : request.role();
+        if (role != null && !ROLES.contains(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
         requireClinic(clinicId);
         if (count("SELECT COUNT(*) FROM clinician WHERE user_id = ?", userId.toString()) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -81,6 +96,10 @@ public class ClinicController {
         if (!isStaff(clinicId, userId)) {
             db.sql("INSERT INTO clinic_staff (clinic_id, user_id) VALUES (?, ?)")
                     .params(clinicId, userId.toString()).update();
+        }
+        if (role != null) {
+            db.sql("UPDATE clinic_staff SET role = ? WHERE clinic_id = ? AND user_id = ?")
+                    .params(role, clinicId, userId.toString()).update();
         }
         audit.add(auth.getName(), "clinic.staff_add", clinicId + "/" + userId, null, null, true);
         log.info("clinic staff added clinic={} user={} by={}", clinicId, userId, auth.getName());
@@ -92,6 +111,8 @@ public class ClinicController {
     @Transactional
     void removeStaff(Authentication auth, @PathVariable UUID clinicId, @PathVariable UUID userId) {
         db.sql("UPDATE clinic_patient SET clinician_id = NULL WHERE clinic_id = ? AND clinician_id = ?")
+                .params(clinicId, userId.toString()).update();
+        db.sql("DELETE FROM patient_assignment WHERE clinic_id = ? AND user_id = ?")
                 .params(clinicId, userId.toString()).update();
         db.sql("DELETE FROM clinic_staff WHERE clinic_id = ? AND user_id = ?")
                 .params(clinicId, userId.toString()).update();
@@ -113,14 +134,70 @@ public class ClinicController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not a clinician of this clinic");
         }
         String clinician = request.clinicianId() == null ? null : request.clinicianId().toString();
+        // Replacing the main clinician ends the previous one's assignment.
+        db.sql("""
+                DELETE FROM patient_assignment WHERE clinic_id = ? AND patient_id = ? AND user_id <> ?
+                AND user_id = (SELECT clinician_id FROM clinic_patient WHERE clinic_id = ? AND patient_id = ?)""")
+                .params(clinicId, patientId, clinician == null ? "" : clinician, clinicId, patientId)
+                .update();
         int updated = db.sql("UPDATE clinic_patient SET clinician_id = ? WHERE clinic_id = ? AND patient_id = ?")
                 .params(clinician, clinicId, patientId).update();
         if (updated == 0) {
             db.sql("INSERT INTO clinic_patient (clinician_id, clinic_id, patient_id) VALUES (?, ?, ?)")
                     .params(clinician, clinicId, patientId).update();
         }
+        if (clinician != null) {
+            assign(clinicId, patientId, clinician);
+        }
         audit.add(auth.getName(), "clinic.patient_save", clinicId, patientId, null, true);
         log.info("clinic patient saved clinic={} patient={} by={}", clinicId, patientId, auth.getName());
+    }
+
+    /** Assigns one more staff member to a patient of the clinic. */
+    @PutMapping("/api/admin/clinics/{clinicId}/patients/{patientId}/assignments/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void addAssignment(Authentication auth, @PathVariable UUID clinicId, @PathVariable String patientId,
+                       @PathVariable UUID userId) {
+        if (count("SELECT COUNT(*) FROM clinic_patient WHERE clinic_id = ? AND patient_id = ?",
+                clinicId, patientId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!isStaff(clinicId, userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not a member of this clinic");
+        }
+        assign(clinicId, patientId, userId.toString());
+        audit.add(auth.getName(), "assignment.add", clinicId + "/" + userId, patientId, null, true);
+    }
+
+    @DeleteMapping("/api/admin/clinics/{clinicId}/patients/{patientId}/assignments/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void removeAssignment(Authentication auth, @PathVariable UUID clinicId, @PathVariable String patientId,
+                          @PathVariable UUID userId) {
+        db.sql("DELETE FROM patient_assignment WHERE clinic_id = ? AND patient_id = ? AND user_id = ?")
+                .params(clinicId, patientId, userId.toString()).update();
+        db.sql("""
+                UPDATE clinic_patient SET clinician_id = NULL
+                WHERE clinic_id = ? AND patient_id = ? AND clinician_id = ?""")
+                .params(clinicId, patientId, userId.toString()).update();
+        audit.add(auth.getName(), "assignment.remove", clinicId + "/" + userId, patientId, null, true);
+    }
+
+    /** The clinics a patient can give consent to. */
+    @GetMapping("/api/clinics")
+    List<ClinicName> all() {
+        return db.sql("SELECT id, name FROM clinic ORDER BY name")
+                .query((rs, row) -> new ClinicName(rs.getObject("id", UUID.class), rs.getString("name")))
+                .list();
+    }
+
+    private void assign(UUID clinicId, String patientId, String userId) {
+        if (count("SELECT COUNT(*) FROM patient_assignment WHERE clinic_id = ? AND patient_id = ? AND user_id = ?",
+                clinicId, patientId, userId) == 0) {
+            db.sql("INSERT INTO patient_assignment (clinic_id, patient_id, user_id) VALUES (?, ?, ?)")
+                    .params(clinicId, patientId, userId).update();
+        }
     }
 
     /** The signed-in clinician's clinics and their patients. */

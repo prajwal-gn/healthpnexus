@@ -65,7 +65,12 @@ public class ClinicianController {
 
     @GetMapping("/api/clinicians")
     List<Clinician> list() {
-        return db.sql("SELECT user_id, name, speciality FROM clinician ORDER BY name, user_id")
+        // Staff who only hold other roles, such as nurses, cannot be given individual consent.
+        return db.sql("""
+                SELECT user_id, name, speciality FROM clinician c
+                WHERE NOT EXISTS (SELECT 1 FROM clinic_staff s WHERE s.user_id = c.user_id)
+                   OR EXISTS (SELECT 1 FROM clinic_staff s WHERE s.user_id = c.user_id AND s.role = 'clinician')
+                ORDER BY name, user_id""")
                 .query((rs, row) -> new Clinician(rs.getString("user_id"), rs.getString("name"),
                         rs.getString("speciality")))
                 .list();

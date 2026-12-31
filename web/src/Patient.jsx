@@ -11,11 +11,14 @@ export default function Patient() {
   const [message, setMessage] = useState(null);
   const consents = useLoad('/api/access/consents', version);
   const clinicians = useLoad('/api/access/clinicians');
+  const clinics = useLoad('/api/access/clinics');
 
-  const nameOf = (id) => clinicians.data?.find((c) => c.userId === id)?.name ?? 'A clinician not in the list';
+  const nameOf = (id) => clinics.data?.find((c) => c.id === id)?.name
+    ?? clinicians.data?.find((c) => c.userId === id)?.name
+    ?? 'Someone not in the list';
   const isActive = (c) => !c.withdrawnAt && new Date(c.expiresAt) > new Date();
 
-  // One row per clinician and kind of access: withdrawing it ends every repeat of that consent.
+  // One row per recipient and kind of access: withdrawing it ends every repeat of that consent.
   const active = new Map();
   for (const consent of consents.data?.filter(isActive) ?? []) {
     const key = `${consent.granteeId}|${consent.purpose}|${consent.scope}`;
@@ -62,8 +65,9 @@ export default function Patient() {
         </ul>
       </div>
       {clinicians.error && <p className="panel" role="alert">{clinicians.error.message}</p>}
-      {clinicians.data && (
-        <Grant clinicians={clinicians.data} busy={busy}
+      {clinics.error && <p className="panel" role="alert">{clinics.error.message}</p>}
+      {clinicians.data && clinics.data && (
+        <Grant clinics={clinics.data} clinicians={clinicians.data} busy={busy}
           onGrant={(body) => change('/api/access/consents', body, 'Consent given.')} />
       )}
       {past.length > 0 && (
@@ -82,27 +86,33 @@ export default function Patient() {
   );
 }
 
-function Grant({ clinicians, busy, onGrant }) {
-  const [clinician, setClinician] = useState('');
+function Grant({ clinics, clinicians, busy, onGrant }) {
+  const [grantee, setGrantee] = useState('');
   const [days, setDays] = useState('7');
 
   function submit(event) {
     event.preventDefault();
-    const name = clinicians.find((c) => c.userId === clinician).name;
+    const name = clinics.find((c) => c.id === grantee)?.name
+      ?? clinicians.find((c) => c.userId === grantee).name;
     if (window.confirm(`Let ${name} open your whole health record for ${days} day(s)?`)) {
-      onGrant({ granteeId: clinician, purpose: 'TREATMENT', scope: 'EVERYTHING', validDays: Number(days) });
-      setClinician('');
+      onGrant({ granteeId: grantee, purpose: 'TREATMENT', scope: 'EVERYTHING', validDays: Number(days) });
+      setGrantee('');
     }
   }
 
   return (
     <form className="panel" onSubmit={submit}>
       <h2>Give consent</h2>
-      <p>The clinician can then open your whole record for treatment. They must also be in your clinic.</p>
-      <label htmlFor="clinician">Clinician</label>
-      <select id="clinician" required value={clinician} onChange={(e) => setClinician(e.target.value)}>
-        <option value="">Choose a clinician</option>
-        {clinicians.map((c) => <option key={c.userId} value={c.userId}>{c.name} ({c.speciality})</option>)}
+      <p>For a clinic, the clinicians and nurses assigned to you there can open your whole record.</p>
+      <label htmlFor="grantee">Clinic or clinician</label>
+      <select id="grantee" required value={grantee} onChange={(e) => setGrantee(e.target.value)}>
+        <option value="">Choose who</option>
+        <optgroup label="Clinics">
+          {clinics.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </optgroup>
+        <optgroup label="One clinician">
+          {clinicians.map((c) => <option key={c.userId} value={c.userId}>{c.name} ({c.speciality})</option>)}
+        </optgroup>
       </select>
       <label htmlFor="days">For how long</label>
       <select id="days" value={days} onChange={(e) => setDays(e.target.value)}>

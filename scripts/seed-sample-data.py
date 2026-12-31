@@ -157,8 +157,17 @@ def main():
                  {"title": "Review report", "patientId": pid, "assigneeId": doctor_id, "dueOn": yesterday})
             call("record is refused without consent", 403, doctor, "GET", f"{EMR}/patients/{pid}/record")
             continue
+        # The second patient consents to the clinic, the others to the doctor.
         call("patient grants consent", 201, patient_token, "POST", f"{ACCESS}/consents",
-             {"granteeId": doctor_id, "purpose": "TREATMENT", "scope": "EVERYTHING", "validDays": 30})
+             {"granteeId": clinic if number == 2 else doctor_id, "purpose": "TREATMENT",
+              "scope": "EVERYTHING", "validDays": 30})
+        if number == 2:
+            assignment = f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}/assignments/{doctor_id}"
+            record_url = f"{EMR}/patients/{pid}/record"
+            call("remove the assignment", 204, admin, "DELETE", assignment)
+            call("clinic consent without assignment is refused", 403, doctor, "GET", record_url)
+            call("assign the doctor again", 204, admin, "PUT", assignment)
+            call("clinic consent with assignment works", 200, doctor, "GET", record_url)
         base = f"/patients/{pid}"
         task = call("create a task", 201, doctor, "POST", f"{ACCESS}/tasks",
                     {"title": "Review report", "patientId": pid, "assigneeId": doctor_id,

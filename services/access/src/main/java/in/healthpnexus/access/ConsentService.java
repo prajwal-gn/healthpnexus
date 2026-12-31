@@ -76,24 +76,28 @@ public class ConsentService {
         return withdrawn;
     }
 
-    /** Denies unless an active consent matches and both are in one clinic. Every decision is recorded. */
+    /** Denies unless an active consent covers the requester. Every decision is recorded. */
     @Transactional
     public boolean check(String requesterId, String patientId, Purpose purpose, DataScope scope) {
         OffsetDateTime now = now();
-        Optional<UUID> consentId = db.sql("""
-                SELECT id FROM consent
-                WHERE patient_id = :patient AND grantee_id = :grantee AND purpose = :purpose
+        List<Grant> active = db.sql("""
+                SELECT id, grantee_id FROM consent
+                WHERE patient_id = :patient AND purpose = :purpose
                   AND (data_scope = :scope OR data_scope = 'EVERYTHING')
-                  AND withdrawn_at IS NULL AND expires_at > :now
-                LIMIT 1""")
+                  AND withdrawn_at IS NULL AND expires_at > :now""")
                 .param("patient", patientId)
-                .param("grantee", requesterId)
                 .param("purpose", purpose.name())
                 .param("scope", scope.name())
                 .param("now", now)
-                .query((rs, row) -> rs.getObject("id", UUID.class))
-                .optional();
-        boolean allowed = consentId.isPresent() && sharesClinic(requesterId, patientId);
+                .query((rs, row) -> new Grant(rs.getObject("id", UUID.class), rs.getString("grantee_id")))
+                .list();
+        // The FHIR server is only asked when there is a consent that could apply.
+        String recordId = active.isEmpty() ? null : records.recordId(patientId).orElse(null);
+        Optional<UUID> consentId = active.stream()
+                .filter(grant -> recordId != null && covers(grant.grantee(), requesterId, recordId))
+                .map(Grant::id)
+                .findFirst();
+        boolean allowed = consentId.isPresent();
 
         db.sql("""
                 INSERT INTO access_decision
@@ -111,17 +115,31 @@ public class ConsentService {
         return allowed;
     }
 
-    private boolean sharesClinic(String clinicianId, String patientUserId) {
-        return records.recordId(patientUserId)
-                .map(recordId -> db.sql("""
-                        SELECT COUNT(*) FROM clinic_staff s
-                        JOIN clinic_patient p ON p.clinic_id = s.clinic_id
-                        WHERE s.user_id = :clinician AND p.patient_id = :record""")
-                        .param("clinician", clinicianId)
-                        .param("record", recordId)
-                        .query(Integer.class)
-                        .single() > 0)
-                .orElse(false);
+    private record Grant(UUID id, String grantee) {
+    }
+
+    /**
+     * A consent given to the requester needs a shared clinic. A consent given to a clinic covers
+     * its clinicians and nurses who are assigned to this patient.
+     */
+    private boolean covers(String grantee, String requesterId, String recordId) {
+        if (grantee.equals(requesterId)) {
+            return db.sql("""
+                    SELECT COUNT(*) FROM clinic_staff s
+                    JOIN clinic_patient p ON p.clinic_id = s.clinic_id
+                    WHERE s.user_id = ? AND p.patient_id = ?""")
+                    .params(requesterId, recordId)
+                    .query(Integer.class)
+                    .single() > 0;
+        }
+        return db.sql("""
+                SELECT COUNT(*) FROM patient_assignment a
+                JOIN clinic_staff s ON s.clinic_id = a.clinic_id AND s.user_id = a.user_id
+                WHERE CAST(a.clinic_id AS VARCHAR(64)) = ? AND a.user_id = ? AND a.patient_id = ?
+                  AND s.role IN ('clinician', 'nurse')""")
+                .params(grantee, requesterId, recordId)
+                .query(Integer.class)
+                .single() > 0;
     }
 
     private static OffsetDateTime now() {
