@@ -6,9 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -30,13 +28,7 @@ public class FhirEncounters {
             if (!patientExists(patientId)) {
                 return Optional.empty();
             }
-            Map<String, Object> saved = fhir.post().uri("/Encounter")
-                    .contentType(MediaType.parseMediaType("application/fhir+json"))
-                    .header("Prefer", "return=representation")
-                    .body(toFhir(patientId, clinicianId, encounter))
-                    .retrieve()
-                    .body(new ParameterizedTypeReference<Map<String, Object>>() { });
-            return Optional.of((String) saved.get("id"));
+            return Optional.of(Idempotency.create(fhir, "Encounter", toFhir(patientId, clinicianId, encounter)));
         } catch (RestClientException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "FHIR server request failed", e);
         }

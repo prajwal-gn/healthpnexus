@@ -264,6 +264,12 @@ The Access service also serves its routes under `/api/v1`, for example `/api/v1/
 input returns 422. Errors from this service look like
 `{"error": {"code", "message", "requestId"}}`, and responses carry `X-Request-Id`.
 
+## Retries
+
+Send an `Idempotency-Key` header (8 to 64 letters, digits or hyphens) when creating a visit,
+assessment, addendum or test request. Repeating it returns the first result; reusing it with
+different content returns 422. It is optional for now.
+
 ## Consent Rules
 
 - A patient can consent to a clinic. That covers its clinicians and nurses assigned to the patient

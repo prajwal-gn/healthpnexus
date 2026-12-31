@@ -75,8 +75,10 @@ def token(user):
     return json.loads(body)["access_token"]
 
 
-def call(label, expected, who, method, url, body=None, data=None, content_type="application/json"):
+def call(label, expected, who, method, url, body=None, data=None, content_type="application/json", key=None):
     headers = {"Authorization": f"Bearer {who}"}
+    if key:
+        headers["Idempotency-Key"] = key
     if body is not None:
         data = json.dumps(body).encode()
     if data is not None:
@@ -197,8 +199,14 @@ def main():
             call("finishing twice is refused", 409, doctor, "POST", f"{ACCESS}/tasks/{task}/done")
         call("save intake", 201, doctor, "POST", f"{notes}/intake", intake)
         call("second intake is refused", 409, doctor, "POST", f"{notes}/intake", intake)
-        assessment = call("save assessment", 201, doctor, "POST", f"{notes}/assessments",
-                          {"notes": "Likely low iron", "plan": "Order blood tests"})["id"]
+        draft_notes = {"notes": "Likely low iron", "plan": "Order blood tests"}
+        key = secrets.token_hex(16)
+        assessment = call("save assessment", 201, doctor, "POST", f"{notes}/assessments", draft_notes, key=key)["id"]
+        again = call("sending it again is accepted", 201, doctor, "POST", f"{notes}/assessments",
+                     draft_notes, key=key)
+        require("and gives the same assessment", again["id"] == assessment)
+        call("same key with other content is refused", 422, doctor, "POST", f"{notes}/assessments",
+             {"notes": "Something else"}, key=key)
         call("add an addendum", 201, doctor, "POST", f"{EMR}{base}/assessments/{assessment}/addenda",
              {"text": "Patient also reports headaches"})
         saved = call("read visit notes", 200, doctor, "GET", f"{notes}/notes")
@@ -206,7 +214,10 @@ def main():
                 saved["intake"] is not None and len(saved["assessments"][0]["addenda"]) == 1)
         if number == 1:
             save("visit-notes", saved)
-        call("order a lipid profile", 201, doctor, "POST", f"{ORDERS}{base}/orders", {"test": "Lipid profile"})
+        key = secrets.token_hex(16)
+        lipid = [call("order a lipid profile", 201, doctor, "POST", f"{ORDERS}{base}/orders",
+                      {"test": "Lipid profile"}, key=key)["id"] for _ in range(2)]
+        require("a repeated order is the same order", lipid[0] == lipid[1])
 
         if number == 1:
             cbc = call("order a blood count", 201, doctor, "POST", f"{ORDERS}{base}/orders",

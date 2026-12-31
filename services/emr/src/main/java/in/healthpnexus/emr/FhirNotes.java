@@ -89,11 +89,7 @@ public class FhirNotes {
             resource.put("previous", Map.of("reference", "ClinicalImpression/" + previousId));
         }
         try {
-            return (String) fhir.post().uri("/ClinicalImpression")
-                    .contentType(FHIR_JSON)
-                    .header("Prefer", "return=representation")
-                    .body(resource)
-                    .retrieve().body(JSON).get("id");
+            return Idempotency.create(fhir, "ClinicalImpression", resource);
         } catch (RestClientException e) {
             throw unavailable(e);
         }

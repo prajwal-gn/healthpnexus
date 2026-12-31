@@ -60,12 +60,7 @@ public class FhirOrders {
 
     public String create(String patientId, String clinicianId, String test, String note) {
         try {
-            Map<String, Object> saved = fhir.post().uri("/ServiceRequest")
-                    .contentType(FHIR_JSON)
-                    .header("Prefer", "return=representation")
-                    .body(toFhir(patientId, clinicianId, test, note))
-                    .retrieve().body(JSON);
-            return (String) saved.get("id");
+            return Idempotency.create(fhir, "ServiceRequest", toFhir(patientId, clinicianId, test, note));
         } catch (RestClientException e) {
             throw unavailable(e);
         }
