@@ -1,5 +1,23 @@
 [
   {
+    "id": "41641cd4-e202-4862-9cee-b0e3dca48108",
+    "name": "Sample Clinic 0aae94",
+    "patients": [
+      {
+        "patientId": "1551",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      },
+      {
+        "patientId": "1563",
+        "clinicianId": null
+      },
+      {
+        "patientId": "1570",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      }
+    ]
+  },
+  {
     "id": "68dc4587-e25f-4e06-ba79-18b00e352e14",
     "name": "Sample Clinic 151bc1",
     "patients": [
@@ -195,6 +213,24 @@
     "patients": [
       {
         "patientId": "1393",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      }
+    ]
+  },
+  {
+    "id": "d146f527-3743-4b5d-ac2e-6a1bd9e04234",
+    "name": "Sample Clinic b62be1",
+    "patients": [
+      {
+        "patientId": "1579",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      },
+      {
+        "patientId": "1591",
+        "clinicianId": null
+      },
+      {
+        "patientId": "1598",
         "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
       }
     ]

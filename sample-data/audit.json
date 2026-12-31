@@ -1,44 +1,44 @@
 {
   "items": [
     {
-      "id": "aud_331",
-      "at": "2026-12-31T07:57:00.291617Z",
+      "id": "aud_561",
+      "at": "2026-12-31T10:35:35.253405Z",
       "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
       "action": "access.check",
       "recordId": null,
       "patientId": null,
       "outcome": "denied",
-      "requestId": "req_78248adcdaa74138a079e451d6880dbe"
+      "requestId": "req_d07bbff02d49415fb7e35b40b698419e"
     },
     {
-      "id": "aud_330",
-      "at": "2026-12-31T07:57:00.2593Z",
+      "id": "aud_560",
+      "at": "2026-12-31T10:35:35.230439Z",
       "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
       "action": "access.check",
       "recordId": null,
       "patientId": null,
       "outcome": "denied",
-      "requestId": "req_a7ba831b6d964d5caca5c6eb5df48327"
+      "requestId": "req_e7df49c2e22a48c4aa193d0df51cfe5e"
     },
     {
-      "id": "aud_329",
-      "at": "2026-12-31T07:57:00.227056Z",
+      "id": "aud_559",
+      "at": "2026-12-31T10:35:35.203593Z",
       "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
       "action": "access.check",
       "recordId": null,
       "patientId": null,
       "outcome": "denied",
-      "requestId": "req_38a1af54f56a4e8298e405b96f36db7f"
+      "requestId": "req_089e4973b6034a0998844af72cb2f8d1"
     },
     {
-      "id": "aud_328",
-      "at": "2026-12-31T07:57:00.144244Z",
+      "id": "aud_558",
+      "at": "2026-12-31T10:35:35.149071Z",
       "actorId": "2ef4162d-a776-41c9-b40b-bf928d963c5f",
       "action": "clinic.patient_save",
-      "recordId": "fa5f0248-98f8-4cb8-b57f-3c1aa74fd5c3",
-      "patientId": "1548",
+      "recordId": "d146f527-3743-4b5d-ac2e-6a1bd9e04234",
+      "patientId": "1598",
       "outcome": "allowed",
-      "requestId": "req_901e41cd4e164ae9986be2777fda57c3"
+      "requestId": "req_b0e04f403a784b2ca3175f0b06d3c7ff"
     }
   ],
   "nextCursor": null

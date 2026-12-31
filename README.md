@@ -315,7 +315,7 @@ Results are saved without standard test codes (LOINC).
 
 ## Web app
 
-Clinicians can search patients and view the summary and record. Patients can grant and withdraw consent. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
+Clinicians can search patients and view the summary and record. Clinicians can also upload and verify reports and order tests. Patients can grant and withdraw consent. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
 
 ```bash
 cd web
