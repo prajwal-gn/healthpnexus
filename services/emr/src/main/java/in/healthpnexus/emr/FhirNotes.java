@@ -34,7 +34,8 @@ public class FhirNotes {
     private final RestClient fhir;
 
     FhirNotes(@Value("${fhir.base-url}") String baseUrl) {
-        this.fhir = RestClient.builder().baseUrl(baseUrl).defaultHeader("Cache-Control", "no-cache").build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).defaultHeader("Cache-Control", "no-cache").build();
     }
 
     public boolean isVisitOf(String patientId, String encounterId) {

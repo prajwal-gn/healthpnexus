@@ -15,7 +15,6 @@ services:
 
   fhir-server:
     image: hapiproject/hapi:v9.0.0-1
-    ports: ["127.0.0.1:8082:8080"]
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hapi
       SPRING_DATASOURCE_USERNAME: hapi
@@ -26,6 +25,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # The only way to reach the FHIR server from this computer.
+  fhir-gateway:
+    image: nginx:stable-alpine
+    ports: ["127.0.0.1:8082:8080"]
+    environment:
+      FHIR_API_KEY: ${FHIR_API_KEY:?add FHIR_API_KEY to infra/.env}
+    volumes:
+      - ./fhir-gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - fhir-server
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4

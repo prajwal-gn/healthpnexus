@@ -25,7 +25,9 @@ public class FhirResults {
     private final RestClient fhir;
 
     FhirResults(@Value("${fhir.base-url}") String baseUrl) {
-        this.fhir = Remote.client(baseUrl);
+        this.fhir = Remote.client(baseUrl).mutate()
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", ""))
+                .build();
     }
 
     /** Saves Observation and Provenance together. A retry does not create a second copy. */

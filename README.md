@@ -96,6 +96,7 @@ KC_ADMIN_PASSWORD=$(openssl rand -hex 16)
 ACCESS_DB_PASSWORD=$(openssl rand -hex 16)
 DRAFTS_DB_PASSWORD=$(openssl rand -hex 16)
 VERIFICATION_DB_PASSWORD=$(openssl rand -hex 16)
+FHIR_API_KEY=$(openssl rand -hex 32)
 S3_ACCESS_KEY=$(openssl rand -hex 12)
 S3_SECRET_KEY=$(openssl rand -hex 24)
 EOF
@@ -154,6 +155,12 @@ File Storage:
 ```bash
 cd services/file-storage
 mvn spring-boot:run
+```
+
+When starting services one at a time, first load the FHIR key, from the repository root:
+
+```bash
+export FHIR_API_KEY=$(grep '^FHIR_API_KEY=' infra/.env | cut -d= -f2-)
 ```
 
 ### 4. Run tests
@@ -258,7 +265,7 @@ Authorization: Bearer <access-token>
 
 ## Known Limitations
 
-- The FHIR server does not currently enforce authentication. Users on the machine can bypass service-level consent checks by accessing it directly.
+- The FHIR server is reached through a gateway that requires one shared key. The key does not identify a user or apply consent: anyone who holds it, or who can control Docker on the machine, can read every record.
 - Keycloak runs in development mode and traffic is not encrypted.
 - Uploaded files are type-checked but not scanned for malware.
 - Emergency access is not implemented.

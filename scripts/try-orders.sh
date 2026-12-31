@@ -88,7 +88,7 @@ want "cancelling needs a reason" 400 "$(send "$DOCTOR" POST $ORDERS/$SECOND/stat
 want "cancel the second order" 204 \
   "$(send "$DOCTOR" POST $ORDERS/$SECOND/status '{"status":"cancelled","reason":"ordered twice"}')"
 want "FHIR shows it as revoked" revoked \
-  "$(curl -sSf -H "Cache-Control: no-cache" http://localhost:8082/fhir/ServiceRequest/$SECOND | field status)"
+  "$(curl -sSf -H "X-FHIR-Key: $FHIR_API_KEY" -H "Cache-Control: no-cache" http://localhost:8082/fhir/ServiceRequest/$SECOND | field status)"
 want "patient withdraws consent" 204 "$(send "$PATIENT" POST $ACCESS/consents/$CONSENT/withdraw)"
 want "orders hidden after withdrawal" 403 "$(send "$DOCTOR" GET $ORDERS)"
 rm -f "$OUT"

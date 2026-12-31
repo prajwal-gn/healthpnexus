@@ -30,7 +30,8 @@ public class FhirDocuments {
     private final RestClient fhir;
 
     FhirDocuments(@Value("${fhir.base-url}") String baseUrl) {
-        this.fhir = RestClient.builder().baseUrl(baseUrl).defaultHeader("Cache-Control", "no-cache").build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).defaultHeader("Cache-Control", "no-cache").build();
     }
 
     public boolean patientExists(String patientId) {

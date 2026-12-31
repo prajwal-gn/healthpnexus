@@ -19,7 +19,8 @@ public class PatientRecords {
     private final RestClient fhir;
 
     PatientRecords(@Value("${fhir.base-url:http://localhost:8082/fhir}") String baseUrl) {
-        this.fhir = RestClient.builder().baseUrl(baseUrl).defaultHeader("Cache-Control", "no-cache").build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).defaultHeader("Cache-Control", "no-cache").build();
     }
 
     /** userId is null when the record has no linked login. */

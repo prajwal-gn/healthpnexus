@@ -20,7 +20,8 @@ public class FhirEncounters {
     private final RestClient fhir;
 
     FhirEncounters(@Value("${fhir.base-url}") String baseUrl) {
-        this.fhir = RestClient.builder().baseUrl(baseUrl).build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).build();
     }
 
     /** Returns the new encounter id, or empty if the patient does not exist. */

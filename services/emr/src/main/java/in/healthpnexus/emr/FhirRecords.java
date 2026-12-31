@@ -26,7 +26,8 @@ public class FhirRecords {
 
     FhirRecords(@Value("${fhir.base-url}") String baseUrl) {
         // no-cache stops the FHIR server from answering with an earlier search result.
-        this.fhir = RestClient.builder().baseUrl(baseUrl).defaultHeader("Cache-Control", "no-cache").build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).defaultHeader("Cache-Control", "no-cache").build();
     }
 
     public Optional<Map<String, Object>> patient(String id) {

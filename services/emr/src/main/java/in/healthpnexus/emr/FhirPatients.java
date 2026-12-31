@@ -24,7 +24,8 @@ public class FhirPatients {
     private final RestClient fhir;
 
     FhirPatients(@Value("${fhir.base-url}") String baseUrl) {
-        this.fhir = RestClient.builder().baseUrl(baseUrl).build();
+        this.fhir = RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-FHIR-Key", System.getenv().getOrDefault("FHIR_API_KEY", "")).build();
     }
 
     /** Returns the new FHIR id, or empty if a patient with this ABHA number already exists. */
