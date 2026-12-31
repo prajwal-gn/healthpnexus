@@ -1,91 +1,62 @@
 # HealthPNexus
 
-A modular healthcare platform built as independent services that share one login, one patient record and one consent model. Clinical data is stored using **FHIR R4**.
+A modular healthcare platform: eight services that share one login, one patient record and one consent model, with a web app for clinicians, nurses and patients. Clinical data is stored as **FHIR R4**.
 
-> **Early development. Use synthetic data only.** This project is not ready for real patients and has not undergone a security or legal review.
+> **Early development. Use made-up data only.** This project is not ready for real patients and has not had a security or legal review.
 
-## Status
+## Screenshots
 
-| Module | State |
+All data shown is made up.
+
+**Patient summary** (clinician)
+
+![Patient summary with allergies, latest vitals, verified results and open orders](docs/screenshots/clinician-summary.png)
+
+**Report review**: extracted lab results stay drafts until a clinician checks them
+
+![Uploaded blood report with two results waiting for review](docs/screenshots/report-review.png)
+
+**Patient consent**: the patient decides who can open their record
+
+![Patient screen listing who has access, with a form to give consent](docs/screenshots/patient-consent.png)
+
+## The eight modules
+
+| Module | Port | What it does |
+|---|---|---|
+| Access Management | 8090 | Roles, patient consent, clinics, care tasks, audit log |
+| EMR | 8091 | Patient registration, visits, intake, assessments and addenda, record view |
+| File Storage | 8092 | Report upload, download and document versions |
+| Draft Facts | 8093 | Rule-based extraction of lab results from typed PDFs, saved as drafts |
+| Verification | 8094 | Clinician review; approved results are saved to FHIR with provenance |
+| Orders | 8095 | Lab test requests: create, sign, complete, cancel |
+| Patient Graph | 8096 | How a patient's visits, notes, orders and results connect (read-only) |
+| Digital Twin | 8097 | Summary of the recorded current state (read-only, no predictions or advice) |
+
+## How it fits together
+
+- The **web app** (React) signs users in with Keycloak and calls the services.
+- The **services** are Java 21 / Spring Boot, except Draft Facts, which is Python (FastAPI).
+- **HAPI FHIR** holds clinical data. It is reached through a small nginx gateway that requires a key.
+- **PostgreSQL** holds service data and **SeaweedFS** holds uploaded files.
+
+| Component | Address |
 |---|---|
-| Access Management | Roles, patient consent, decision log |
-| EMR | Patient registration, encounters, consent-checked record view |
-| File Storage | Upload, consent-checked download, document versions |
-| Draft Facts | Rule-based lab result extraction, saved as drafts |
-| Verification | Clinician review; approved results saved to FHIR with provenance |
-| Orders | Lab test orders: create, complete, cancel |
-| Patient Graph | Read-only view of how a patient's visits, notes, orders and results connect |
-| Digital Twin | Read-only summary of the recorded current state; no predictions or advice |
-
-A gateway, shared audit service and event system are not built yet.
-
-## Technology Stack
-
-- Java 21
-- Spring Boot 4.1
-- HAPI FHIR 9 (FHIR R4)
-- PostgreSQL 18
-- Keycloak 26
-- SeaweedFS (S3-compatible storage)
-- Python for Draft Facts
-- Docker Compose
-
-## Project Structure
-
-```text
-healthpnexus/
-├── services/
-│   ├── access/
-│   ├── emr/
-│   ├── file-storage/
-│   ├── draft-facts/
-│   ├── verification/
-│   ├── patient-graph/
-│   └── orders/
-├── infra/
-│   ├── compose.yaml
-│   ├── compose.override.yaml
-│   ├── init-db.sh
-│   └── keycloak/
-├── platform/
-├── contracts/
-├── web/
-└── docs/
-```
-
-## Local Development Ports
-
-| Component | URL / Port |
-|---|---|
+| Web app | http://localhost:5173 |
 | Keycloak | http://localhost:8081 |
-| HAPI FHIR R4 | http://localhost:8082/fhir |
-| EMR service | http://localhost:8091 |
-| Access service | http://localhost:8090 |
-| File Storage service | http://localhost:8092 |
-| Draft Facts service | http://localhost:8093 |
-| Verification service | http://localhost:8094 |
-| Orders service | http://localhost:8095 |
-| Patient Graph service | http://localhost:8096 |
-| Digital Twin service | http://localhost:8097 |
+| FHIR gateway | http://localhost:8082/fhir |
 | PostgreSQL | localhost:5433 |
 | SeaweedFS S3 | http://localhost:8333 |
 
-## Prerequisites
+## Run it locally
 
-Install the following:
+The scripts are written for Linux.
 
-- Java 21
-- Maven
-- Docker Engine
-- Docker Compose
-- Python 3
-- OpenSSL
+**You need:** Java 21, Maven, Docker with Docker Compose, Python 3 with `venv`, Node.js 20.19+ or 22.12+, and OpenSSL.
 
-## Run Locally
+All commands start from the repository root.
 
-### 1. Configure local secrets
-
-Run once from the repository root:
+### 1. Create local secrets (once)
 
 ```bash
 cat > infra/.env <<EOF
@@ -102,220 +73,33 @@ S3_SECRET_KEY=$(openssl rand -hex 24)
 EOF
 ```
 
-If `infra/.env` already exists, do not overwrite it. Keep this file private and never commit it.
+If `infra/.env` already exists, do not overwrite it: database passwords are set when the database is first created. Never commit this file.
 
-Database passwords are applied when the database is first initialized.
-
-### 2. Start infrastructure
-
-From the repository root:
+### 2. Set up Draft Facts (once)
 
 ```bash
-cd infra && docker compose up -d
+(cd services/draft-facts && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)
 ```
 
-Check running containers:
-
-```bash
-docker compose ps
-```
-
-The first startup may take a few minutes.
-
-Keycloak uses development mode. Its administrator username is `admin`; the password is stored in `infra/.env`.
-
-### 3. Start backend services
-
-To start everything at once, after the Draft Facts setup in step 5:
+### 3. Start everything
 
 ```bash
 bash scripts/start-all.sh
 ```
 
-Or start services one at a time.
+This starts the containers and all eight services. The first run takes a few minutes. Keep the terminal open; `Ctrl+C` stops the services. Logs are in `/tmp/healthpnexus-logs`.
 
-Start each service in a separate terminal from the repository root.
+### 4. Create sample users and patients
 
-Access Management:
-
-```bash
-cd services/access
-mvn spring-boot:run
-```
-
-EMR:
+In a second terminal:
 
 ```bash
-cd services/emr
-mvn spring-boot:run
+python3 scripts/seed-sample-data.py
 ```
 
-File Storage:
+It checks the main flows through the real APIs, then prints the usernames, password and patient mobile numbers to use. Each run adds three new patients and sets a new password for the sample users. It also creates a `dev-cli` Keycloak client that allows password sign-in, for local testing only.
 
-```bash
-cd services/file-storage
-mvn spring-boot:run
-```
-
-When starting services one at a time, first load the FHIR key, from the repository root:
-
-```bash
-export FHIR_API_KEY=$(grep '^FHIR_API_KEY=' infra/.env | cut -d= -f2-)
-```
-
-### 4. Run tests
-
-Access Management:
-
-```bash
-cd services/access
-mvn test
-```
-
-EMR:
-
-```bash
-cd services/emr
-mvn test
-```
-
-File Storage:
-
-```bash
-cd services/file-storage
-mvn test
-```
-
-### 5. Run Draft Facts
-
-```bash
-cd services/draft-facts
-
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest
-.venv/bin/uvicorn app.main:build --factory --port 8093
-```
-
-## Authentication and Roles
-
-Keycloak realm: `healthpnexus`.
-
-Defined roles:
-
-- `admin`
-- `clinician`
-- `lab-technician`
-- `patient`
-- `nurse`: reads records, writes intake, visits and uploads, and drafts test requests
-
-A caller who may not see a patient gets 404. A role that may not do an action gets 403.
-
-The lab-technician role does not yet have implemented features.
-
-API requests use Keycloak access tokens:
-
-```http
-Authorization: Bearer <access-token>
-```
-
-## API Overview
-
-| Service | Method and path | Access |
-|---|---|---|
-| Access | `GET /api/me` | Signed-in user |
-| Access | `POST /api/consents` | Patient |
-| Access | `GET /api/consents` | Patient |
-| Access | `POST /api/consents/{id}/withdraw` | Patient |
-| Access | `POST /api/access/check` | Clinician |
-| Access | `PUT /api/admin/clinicians/{userId}` | Admin |
-| Access | `GET /api/clinicians` | Patient, admin |
-| Access | `POST /api/admin/clinics` | Admin |
-| Access | `PUT`, `DELETE /api/admin/clinics/{clinicId}/staff/{userId}` | Admin |
-| Access | `PUT /api/admin/clinics/{clinicId}/patients/{patientId}` | Admin |
-| Access | `GET /api/clinics/mine` | Clinician |
-| Access | `GET /api/admin/audit?patientId=&limit=&cursor=` | Admin |
-| Access | `POST /api/tasks` | Clinician, with consent |
-| Access | `GET /api/tasks` | Clinician (own and assigned) |
-| Access | `POST /api/tasks/{id}/done` | Assignee |
-| EMR | `POST /api/patients` | Clinician, admin |
-| EMR | `POST /api/patients/search` | Clinician, admin |
-| EMR | `POST /api/patients/{id}/login-link` | Admin |
-| EMR | `POST /api/patients/{id}/encounters` | Clinician |
-| EMR | `GET /api/patients/{id}/record` | Clinician, with consent |
-| EMR | `POST /api/patients/{id}/encounters/{encounterId}/intake` | Clinician, with consent |
-| EMR | `POST /api/patients/{id}/encounters/{encounterId}/assessments` | Clinician, with consent |
-| EMR | `POST /api/patients/{id}/assessments/{assessmentId}/addenda` | Clinician, with consent |
-| EMR | `GET /api/patients/{id}/encounters/{encounterId}/notes` | Clinician, with consent |
-| Files | `POST /api/patients/{id}/documents` | Clinician |
-| Files | `GET /api/patients/{id}/documents` | Clinician, with consent |
-| Files | `GET /api/patients/{id}/documents/{docId}/content` | Clinician, with consent |
-| Files | `POST /api/patients/{id}/documents/{docId}/versions` | Clinician |
-| Orders | `POST /api/patients/{id}/orders` | Clinician, with consent |
-| Orders | `GET /api/patients/{id}/orders` | Clinician, with consent |
-| Orders | `POST /api/patients/{id}/orders/{orderId}/sign` | Any clinician with access |
-| Orders | `POST /api/patients/{id}/orders/{orderId}/status` | Clinician, with consent |
-| Patient Graph | `GET /api/patients/{id}/graph` | Clinician, with consent |
-| Digital Twin | `GET /api/patients/{id}/twin` | Clinician, with consent |
-
-## API version 1
-
-The Access service also serves its routes under `/api/v1`, for example `/api/v1/me`. There, invalid
-input returns 422. Errors from this service look like
-`{"error": {"code", "message", "requestId"}}`, and responses carry `X-Request-Id`.
-
-## Retries
-
-Send an `Idempotency-Key` header (8 to 64 letters, digits or hyphens) when creating a visit,
-assessment, addendum or test request. Repeating it returns the first result; reusing it with
-different content returns 422. It is optional for now.
-
-## Consent Rules
-
-- A patient can consent to a clinic. That covers its clinicians and nurses assigned to the patient
-  (`PUT`, `DELETE /api/admin/clinics/{clinicId}/patients/{patientId}/assignments/{userId}`).
-
-- No consent means no access.
-- Only the patient can grant or withdraw consent.
-- The clinician and the patient must also be in the same clinic.
-- Withdrawal applies to the next request.
-- Reading a record or document requires consent with purpose `TREATMENT` and scope `EVERYTHING`.
-- Records of patients under 18 cannot be read because guardian consent is not implemented.
-
-## Known Limitations
-
-- The FHIR server is reached through a gateway that requires one shared key. The key does not identify a user or apply consent: anyone who holds it, or who can control Docker on the machine, can read every record.
-- Keycloak runs in development mode and traffic is not encrypted.
-- Uploaded files are type-checked but not scanned for malware.
-- Emergency access is not implemented.
-- Consent is not required to register patients, record encounters or upload documents.
-- ABHA numbers are stored but not verified with ABDM.
-- Audit records are partial; some decisions appear only in service logs.
-
-**Do not use real patient information in this development environment.**
-
-## Development Notes
-
-- HAPI FHIR is the clinical data persistence layer.
-- The EMR service communicates with HAPI FHIR through its REST API.
-- FHIR is configured for R4.
-- The local EMR service uses `http://localhost:8082/fhir` as its FHIR base URL.
-- Infrastructure configuration is maintained in `infra/compose.yaml` and `infra/compose.override.yaml`.
-
-## Verification service
-
-From `services/verification`: `mvn spring-boot:run` (port 8094).
-
-Routes are under `/api/patients/{id}/verification-cases`, for clinicians with consent:
-list, get, `/{caseId}/history`, `/{caseId}/correct`, `/{caseId}/approve`, `/{caseId}/reject`.
-
-Approval needs `patientMatches: true`, `collectedOn` (the date the sample was taken), and
-`reviewedValue` and `reviewedUnit` as shown to the clinician. A changed result returns 409.
-Results are saved without standard test codes (LOINC).
-
-## Web app
-
-Clinicians can search patients and view the summary and record. Clinicians can also upload and verify reports and order tests. Patients can grant and withdraw consent. Needs Node.js 20.19 or 22.12 (or newer), with the services running.
+### 5. Open the web app
 
 ```bash
 cd web
@@ -323,5 +107,119 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Demo users are created by `python3 scripts/seed-sample-data.py`,
-which prints their usernames and password.
+Open http://localhost:5173.
+
+| Signed in as | Can do |
+|---|---|
+| Clinician | Find patients, view summary and record, record visits and notes, upload and verify reports, order and sign tests |
+| Nurse | Find patients, view the record, record visits and intake, upload reports, draft test requests |
+| Patient | Give and withdraw consent |
+
+Admin tasks (clinics, staff, assignments, audit log) have no screens yet; use the API.
+
+## Tests
+
+GitHub Actions runs the unit tests of all eight services and builds the web app on every push and pull request.
+
+To run them yourself:
+
+```bash
+(cd services/access && mvn test)              # same for the other Java services
+(cd services/draft-facts && .venv/bin/python -m pytest)
+(cd web && npm ci && npm run build)
+```
+
+With the services running, `scripts/try-orders.sh`, `try-graph.sh`, `try-twin.sh` and `check-fhir-gateway.sh` check the live system. Run them with `bash`.
+
+## Consent rules
+
+A clinician or nurse can open a patient's record only when the patient has an active consent with purpose `TREATMENT` and scope `EVERYTHING`, given in one of two ways:
+
+| Consent given to | Who it covers |
+|---|---|
+| A clinician | That person, if they and the patient belong to the same clinic |
+| A clinic | Clinicians and nurses of that clinic who are assigned to the patient |
+
+- Only the patient can grant or withdraw consent. Withdrawal applies to the next request.
+- The patient needs a login linked to their record (an admin links it).
+- Records of patients under 18 cannot be read, because guardian consent is not implemented.
+- A patient you may not see returns `404`. An action your role does not allow returns `403`.
+
+## Roles
+
+`admin`, `clinician`, `nurse`, `patient` and `lab-technician` (no features yet), in the Keycloak realm `healthpnexus`.
+
+## API overview
+
+Requests need a Keycloak access token: `Authorization: Bearer <token>`.
+
+In the table, `…` means `/api/patients/{id}`. "With consent" means the consent rules above.
+
+| Service | Method and path | Access |
+|---|---|---|
+| Access | `GET /api/me` | Signed-in user |
+| Access | `POST`, `GET /api/consents` | Patient |
+| Access | `POST /api/consents/{id}/withdraw` | Patient |
+| Access | `POST /api/access/check` | Clinician, nurse |
+| Access | `GET /api/clinicians` | Patient, admin |
+| Access | `GET /api/clinics` | Patient |
+| Access | `GET /api/clinics/mine` | Clinician, nurse |
+| Access | `PUT /api/admin/clinicians/{userId}` | Admin |
+| Access | `POST /api/admin/clinics` | Admin |
+| Access | `PUT`, `DELETE /api/admin/clinics/{clinicId}/staff/{userId}` | Admin |
+| Access | `PUT /api/admin/clinics/{clinicId}/patients/{patientId}` | Admin |
+| Access | `PUT`, `DELETE /api/admin/clinics/{clinicId}/patients/{patientId}/assignments/{userId}` | Admin |
+| Access | `GET /api/admin/audit` | Admin |
+| Access | `POST`, `GET /api/tasks` | Clinician, nurse |
+| Access | `POST /api/tasks/{id}/done` | Assignee |
+| EMR | `POST /api/patients`, `POST /api/patients/search` | Clinician, nurse, admin |
+| EMR | `POST …/login-link` | Admin |
+| EMR | `POST …/encounters` | Clinician, nurse |
+| EMR | `GET …/record` | Clinician, nurse, with consent |
+| EMR | `POST …/encounters/{encounterId}/intake` | Clinician, nurse, with consent |
+| EMR | `GET …/encounters/{encounterId}/notes` | Clinician, nurse, with consent |
+| EMR | `POST …/encounters/{encounterId}/assessments` | Clinician, with consent |
+| EMR | `POST …/assessments/{assessmentId}/addenda` | Clinician, with consent |
+| Files | `POST …/documents`, `POST …/documents/{docId}/versions` | Clinician, nurse |
+| Files | `GET …/documents`, `GET …/documents/{docId}/content` | Clinician, nurse, with consent |
+| Draft Facts | `POST …/documents/{docId}/drafts`, `GET …/drafts` | Clinician |
+| Draft Facts | `POST …/drafts/{draftId}/status` | Clinician |
+| Verification | `GET …/verification-cases`, `…/{caseId}`, `…/{caseId}/history` | Clinician, with consent |
+| Verification | `POST …/verification-cases/{caseId}/correct`, `approve`, `reject` | Clinician, with consent |
+| Orders | `POST`, `GET …/orders` | Clinician, nurse, with consent |
+| Orders | `POST …/orders/{orderId}/sign`, `status` | Clinician, with consent |
+| Patient Graph | `GET …/graph` | Clinician, nurse, with consent |
+| Digital Twin | `GET …/twin` | Clinician, nurse, with consent |
+
+**Approving a result** needs `patientMatches: true`, `collectedOn` (the date the sample was taken), and `reviewedValue` and `reviewedUnit` as shown to the clinician. A result that changed in the meantime returns `409`.
+
+**API version 1:** Access also serves its routes under `/api/v1`. There, invalid input returns `422`, errors look like `{"error": {"code", "message", "requestId"}}`, and responses carry `X-Request-Id`.
+
+**Retries:** send an `Idempotency-Key` header (8 to 64 letters, digits or hyphens) when creating a visit, assessment, addendum or test request. Repeating it returns the first result; reusing it with different content returns `422`. It is optional for now.
+
+## Project structure
+
+```text
+healthpnexus/
+├── services/       the eight services
+├── web/            React web app
+├── infra/          Docker Compose, FHIR gateway, Keycloak realm
+├── scripts/        start, sample data and live checks
+├── sample-data/    example API responses (made up)
+├── docs/           screenshots
+└── .github/        automated tests
+```
+
+## Known limitations
+
+- The FHIR gateway uses one shared key. It does not identify a user or apply consent: anyone who has the key, or who can control Docker on the machine, can read every record.
+- Keycloak runs in development mode and traffic is not encrypted.
+- Uploaded files are type-checked but not scanned for malware.
+- Emergency access is not implemented.
+- Consent is not required to register patients, record visits or upload documents.
+- Verified results are saved without standard test codes (LOINC).
+- ABHA numbers are stored but not verified with ABDM.
+- The audit log does not yet cover every action; some appear only in service logs.
+- There is no shared API gateway or event system.
+
+**Do not use real patient information in this development environment.**
