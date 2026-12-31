@@ -113,6 +113,6 @@ PY
 echo
 want "patient cannot use this route" 403 "$(send "$PATIENT" GET $GRAPH)"
 want "patient withdraws consent" 204 "$(send "$PATIENT" POST $ACCESS/consents/$CONSENT/withdraw)"
-want "graph hidden after withdrawal" 403 "$(send "$DOCTOR" GET $GRAPH)"
+want "graph hidden after withdrawal" 404 "$(send "$DOCTOR" GET $GRAPH)"
 rm -rf "$WORK" "$OUT"
 echo "All patient graph checks passed."

@@ -74,7 +74,7 @@ class TaskTest {
 
     @Test
     void noConsentMeansNoTask() throws Exception {
-        create(colleague).andExpect(status().isForbidden());
+        create(colleague).andExpect(status().isNotFound());
     }
 
     @Test

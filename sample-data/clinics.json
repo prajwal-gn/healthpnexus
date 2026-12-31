@@ -118,6 +118,24 @@
     ]
   },
   {
+    "id": "475a8a1a-536e-40b5-b0af-9bac6c46ab81",
+    "name": "Sample Clinic 8b450a",
+    "patients": [
+      {
+        "patientId": "1483",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      },
+      {
+        "patientId": "1495",
+        "clinicianId": null
+      },
+      {
+        "patientId": "1502",
+        "clinicianId": "ca273a9f-1b16-4785-a100-9dc2ce275b36"
+      }
+    ]
+  },
+  {
     "id": "ec0e22f5-70b2-48fa-b0d7-63ebe59ff263",
     "name": "Sample Clinic 8c10a9",
     "patients": [

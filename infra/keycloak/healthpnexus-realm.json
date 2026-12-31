@@ -5,6 +5,7 @@
     "realm": [
       { "name": "admin" },
       { "name": "clinician" },
+      { "name": "nurse" },
       { "name": "lab-technician" },
       { "name": "patient" }
     ]

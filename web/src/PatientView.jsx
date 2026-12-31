@@ -16,9 +16,9 @@ export default function PatientView({ patientId }) {
     return (
       <div className="panel">
         <h2>Patient {patientId}</h2>
-        <p role="alert">{record.error.status === 403 ? 'You cannot open this record.' : record.error.message}</p>
-        {record.error.status === 403 && (
-          <p>Access needs the patient’s consent and a shared clinic. Patients under 18, or without a login,
+        <p role="alert">{record.error.status === 404 ? 'You cannot open this record.' : record.error.message}</p>
+        {record.error.status === 404 && (
+          <p>Access needs the patient’s consent and a shared clinic, or your assignment. Patients under 18, or without a login,
             cannot be opened yet.</p>
         )}
       </div>

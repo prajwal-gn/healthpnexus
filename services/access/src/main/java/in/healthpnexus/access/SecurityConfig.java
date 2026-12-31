@@ -27,9 +27,9 @@ public class SecurityConfig {
                     .requestMatchers("/api/consents/**").hasRole("patient")
                     .requestMatchers("/api/clinicians").hasAnyRole("patient", "admin")
                     .requestMatchers("/api/clinics").hasRole("patient")
-                    .requestMatchers("/api/clinics/**").hasRole("clinician")
-                    .requestMatchers("/api/tasks/**").hasRole("clinician")
-                    .requestMatchers("/api/access/**").hasRole("clinician")
+                    .requestMatchers("/api/clinics/**").hasAnyRole("clinician", "nurse")
+                    .requestMatchers("/api/tasks/**").hasAnyRole("clinician", "nurse")
+                    .requestMatchers("/api/access/**").hasAnyRole("clinician", "nurse")
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().denyAll())
             // Callers send a bearer token, never a cookie, so CSRF protection is not needed.

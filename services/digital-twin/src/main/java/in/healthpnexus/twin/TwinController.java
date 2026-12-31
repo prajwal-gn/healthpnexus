@@ -41,7 +41,7 @@ public class TwinController {
                 && access.mayReadRecord(auth.getToken().getTokenValue(), userId);
         log.info("twin read patient={} by={} allowed={}", patientId, auth.getName(), allowed);
         if (!allowed) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         var visits = fhir.newest("Encounter", "date", patientId);
         var intakes = fhir.newest("QuestionnaireResponse", "authored", patientId);

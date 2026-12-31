@@ -134,18 +134,13 @@ public class FhirOrders {
     }
 
     /**
-     * A copy of the order marked as signed. Only the clinician who ordered it can sign, and only
+     * A copy of the order marked as signed. The caller must already be known to be a clinician with access. Signing works only
      * once, while the order is active. This records who approved it; it is not a cryptographic signature.
      */
     static Map<String, Object> signed(Map<String, Object> order, String patientId, String clinicianId) {
         if (!(order.get("subject") instanceof Map<?, ?> subject)
                 || !("Patient/" + patientId).equals(subject.get("reference"))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-        if (!(order.get("requester") instanceof Map<?, ?> requester
-                && requester.get("identifier") instanceof Map<?, ?> identifier
-                && clinicianId.equals(identifier.get("value")))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         List<Object> extensions = new ArrayList<>();
         if (order.get("extension") instanceof List<?> existing) {

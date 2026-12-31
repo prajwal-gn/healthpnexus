@@ -35,7 +35,7 @@ public class ConsentGate {
                 && access.mayReadRecord(auth.getToken().getTokenValue(), userId);
         log.info("document read patient={} by={} allowed={}", patientId, auth.getName(), allowed);
         if (!allowed) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }
 

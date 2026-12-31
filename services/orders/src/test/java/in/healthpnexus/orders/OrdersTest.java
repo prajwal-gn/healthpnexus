@@ -55,7 +55,7 @@ class OrdersTest {
     void noConsentMeansNoOrder() throws Exception {
         givenPatient("1990-01-01", true);
         when(access.mayReadRecord(any(), any())).thenReturn(false);
-        mvc.perform(create(VALID)).andExpect(status().isForbidden());
+        mvc.perform(create(VALID)).andExpect(status().isNotFound());
         verify(orders, never()).create(any(), any(), any(), any());
     }
 
@@ -63,21 +63,21 @@ class OrdersTest {
     void noConsentMeansNoList() throws Exception {
         givenPatient("1990-01-01", true);
         when(access.mayReadRecord(any(), any())).thenReturn(false);
-        mvc.perform(get("/api/patients/1/orders").with(role("clinician"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/patients/1/orders").with(role("clinician"))).andExpect(status().isNotFound());
         verify(orders, never()).orders(any());
     }
 
     @Test
     void unlinkedPatientIsDenied() throws Exception {
         givenPatient("1990-01-01", false);
-        mvc.perform(create(VALID)).andExpect(status().isForbidden());
+        mvc.perform(create(VALID)).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 
     @Test
     void childIsDenied() throws Exception {
         givenPatient(LocalDate.now().minusYears(10).toString(), true);
-        mvc.perform(create(VALID)).andExpect(status().isForbidden());
+        mvc.perform(create(VALID)).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 
@@ -138,10 +138,14 @@ class OrdersTest {
     }
 
     @Test
-    void anotherClinicianCannotSign() {
-        var error = assertThrows(ResponseStatusException.class,
-                () -> FhirOrders.signed(orderedBy("doctor"), "1", "someone-else"));
-        assertEquals(403, error.getStatusCode().value());
+    void anotherClinicianCanSignADraft() {
+        var signed = FhirOrders.signed(orderedBy("nurse"), "1", "doctor");
+        assertEquals(1, ((List<?>) signed.get("extension")).size());
+    }
+
+    @Test
+    void nurseCannotSign() throws Exception {
+        mvc.perform(post("/api/patients/1/orders/2/sign").with(role("nurse"))).andExpect(status().isForbidden());
     }
 
     private static Map<String, Object> orderedBy(String clinician) {

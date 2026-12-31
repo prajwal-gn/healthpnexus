@@ -124,6 +124,15 @@ def main():
     call("add the doctor to the clinic", 204, admin, "PUT",
          f"{ACCESS}/admin/clinics/{clinic}/staff/{doctor_id}")
 
+    kc("create", "roles", "-r", "healthpnexus", "-s", "name=nurse", check=False)  # fails if it exists
+    make_user("sample.nurse", "nurse")
+    nurse = token("sample.nurse")
+    nurse_id = call("read nurse profile", 200, nurse, "GET", f"{ACCESS}/me")["userId"]
+    call("list the nurse", 204, admin, "PUT", f"{ACCESS}/admin/clinicians/{nurse_id}",
+         {"name": "Nurse Sample", "speciality": "Nursing"})
+    call("add the nurse to the clinic", 204, admin, "PUT",
+         f"{ACCESS}/admin/clinics/{clinic}/staff/{nurse_id}", {"role": "nurse"})
+
     yesterday = str(datetime.date.today() - datetime.timedelta(days=1))
     people = [("Asha Sample", "female", "1990-05-05", True),
               ("Ravi Sample", "male", "1978-11-20", True),
@@ -152,10 +161,10 @@ def main():
                   "diastolic": 76, "oxygenSaturation": 98, "weightKg": 61.5, "allergies": "None known"}
 
         if not consents:
-            call("intake is refused without consent", 403, doctor, "POST", f"{notes}/intake", intake)
-            call("task is refused without consent", 403, doctor, "POST", f"{ACCESS}/tasks",
+            call("intake is refused without consent", 404, doctor, "POST", f"{notes}/intake", intake)
+            call("task is refused without consent", 404, doctor, "POST", f"{ACCESS}/tasks",
                  {"title": "Review report", "patientId": pid, "assigneeId": doctor_id, "dueOn": yesterday})
-            call("record is refused without consent", 403, doctor, "GET", f"{EMR}/patients/{pid}/record")
+            call("record is refused without consent", 404, doctor, "GET", f"{EMR}/patients/{pid}/record")
             continue
         # The second patient consents to the clinic, the others to the doctor.
         call("patient grants consent", 201, patient_token, "POST", f"{ACCESS}/consents",
@@ -165,9 +174,20 @@ def main():
             assignment = f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}/assignments/{doctor_id}"
             record_url = f"{EMR}/patients/{pid}/record"
             call("remove the assignment", 204, admin, "DELETE", assignment)
-            call("clinic consent without assignment is refused", 403, doctor, "GET", record_url)
+            call("clinic consent without assignment is refused", 404, doctor, "GET", record_url)
             call("assign the doctor again", 204, admin, "PUT", assignment)
             call("clinic consent with assignment works", 200, doctor, "GET", record_url)
+            orders_url = f"{ORDERS}/patients/{pid}/orders"
+            call("unassigned nurse sees nothing", 404, nurse, "GET", record_url)
+            call("assign the nurse", 204, admin, "PUT",
+                 f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}/assignments/{nurse_id}")
+            call("assigned nurse reads the record", 200, nurse, "GET", record_url)
+            draft = call("nurse drafts a test request", 201, nurse, "POST", orders_url,
+                         {"test": "Blood sugar"})["id"]
+            call("nurse cannot sign it", 403, nurse, "POST", f"{orders_url}/{draft}/sign")
+            call("doctor signs the nurse's request", 204, doctor, "POST", f"{orders_url}/{draft}/sign")
+            call("nurse cannot write an assessment", 403, nurse, "POST", f"{notes}/assessments",
+                 {"notes": "x"})
         base = f"/patients/{pid}"
         task = call("create a task", 201, doctor, "POST", f"{ACCESS}/tasks",
                     {"title": "Review report", "patientId": pid, "assigneeId": doctor_id,
@@ -233,7 +253,7 @@ def main():
     save("clinics", clinics)
 
     print("\nAll sample data checks passed.")
-    print(f"Sample logins: sample.doctor, sample.admin, {', '.join(logins)}")
+    print(f"Sample logins: sample.doctor, sample.nurse, sample.admin, {', '.join(logins)}")
     print(f"Password for all of them: {PASSWORD}")
     print(f"Sample responses: {OUT}")
 

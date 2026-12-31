@@ -18,12 +18,14 @@ public class SecurityConfig {
 
         http.authorizeHttpRequests(auth -> auth
                     .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                    .requestMatchers("/api/patients/*/encounters").hasRole("clinician")
+                    .requestMatchers("/api/patients/*/encounters").hasAnyRole("clinician", "nurse")
                     .requestMatchers("/api/patients/*/login-link").hasRole("admin")
-                    .requestMatchers("/api/patients/*/record").hasRole("clinician")
-                    .requestMatchers("/api/patients/*/encounters/**", "/api/patients/*/assessments/**")
+                    .requestMatchers("/api/patients/*/record").hasAnyRole("clinician", "nurse")
+                    // Assessments and addenda are for clinicians only.
+                    .requestMatchers("/api/patients/*/encounters/*/assessments", "/api/patients/*/assessments/**")
                         .hasRole("clinician")
-                    .requestMatchers("/api/patients/**").hasAnyRole("clinician", "admin")
+                    .requestMatchers("/api/patients/*/encounters/**").hasAnyRole("clinician", "nurse")
+                    .requestMatchers("/api/patients/**").hasAnyRole("clinician", "nurse", "admin")
                     .anyRequest().denyAll())
             // Callers send a bearer token, never a cookie, so CSRF protection is not needed.
             .csrf(csrf -> csrf.disable())

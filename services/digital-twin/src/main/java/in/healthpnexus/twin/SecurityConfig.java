@@ -18,7 +18,7 @@ public class SecurityConfig {
 
         http.authorizeHttpRequests(auth -> auth
                     .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                    .requestMatchers("/api/patients/*/twin").hasRole("clinician")
+                    .requestMatchers("/api/patients/*/twin").hasAnyRole("clinician", "nurse")
                     .anyRequest().denyAll())
             // Callers send a bearer token, never a cookie, so CSRF protection is not needed.
             .csrf(csrf -> csrf.disable())

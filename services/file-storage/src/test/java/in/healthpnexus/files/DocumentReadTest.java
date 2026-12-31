@@ -54,7 +54,7 @@ class DocumentReadTest {
     @Test
     void noConsentMeansNoDownload() throws Exception {
         givenPatient(false);
-        mvc.perform(get(DOWNLOAD).with(role("clinician"))).andExpect(status().isForbidden());
+        mvc.perform(get(DOWNLOAD).with(role("clinician"))).andExpect(status().isNotFound());
         verifyNoInteractions(files);
     }
 

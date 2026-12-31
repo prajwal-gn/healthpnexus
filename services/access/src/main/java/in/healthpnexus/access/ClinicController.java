@@ -209,13 +209,20 @@ public class ClinicController {
                 .param(auth.getName())
                 .query((rs, row) -> new Clinic(rs.getObject("id", UUID.class), rs.getString("name"), List.of()))
                 .list().stream()
-                .map(c -> new Clinic(c.id(), c.name(), patients(c.id())))
+                .map(c -> new Clinic(c.id(), c.name(), patients(c.id(), auth.getName())))
                 .toList();
     }
 
-    private List<Patient> patients(UUID clinicId) {
-        return db.sql("SELECT patient_id, clinician_id FROM clinic_patient WHERE clinic_id = ? ORDER BY patient_id")
-                .param(clinicId)
+    /** Nurses see only the patients assigned to them. */
+    private List<Patient> patients(UUID clinicId, String userId) {
+        return db.sql("""
+                SELECT p.patient_id, p.clinician_id FROM clinic_patient p
+                JOIN clinic_staff s ON s.clinic_id = p.clinic_id AND s.user_id = ?
+                WHERE p.clinic_id = ? AND (s.role <> 'nurse' OR EXISTS (
+                    SELECT 1 FROM patient_assignment a
+                    WHERE a.clinic_id = p.clinic_id AND a.patient_id = p.patient_id AND a.user_id = s.user_id))
+                ORDER BY p.patient_id""")
+                .params(userId, clinicId)
                 .query((rs, row) -> new Patient(rs.getString("patient_id"), rs.getString("clinician_id")))
                 .list();
     }

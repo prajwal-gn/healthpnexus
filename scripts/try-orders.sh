@@ -70,11 +70,11 @@ want "add the doctor to the clinic" 204 "$(send "$ADMIN" PUT $ACCESS/admin/clini
 ORDERS=http://localhost:8095/api/patients/$ID/orders
 CBC='{"test":"Complete blood count","note":"fasting not needed"}'
 
-want "no order without consent" 403 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
+want "no order without consent" 404 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
 want "patient grants consent" 201 "$(send "$PATIENT" POST $ACCESS/consents \
   "{\"granteeId\":\"$DOCTOR_ID\",\"purpose\":\"TREATMENT\",\"scope\":\"EVERYTHING\",\"validDays\":1}")"
 CONSENT=$(field id < "$OUT")
-want "consent alone is not enough" 403 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
+want "consent alone is not enough" 404 "$(send "$DOCTOR" POST $ORDERS "$CBC")"
 want "assign the patient to the clinic" 204 \
   "$(send "$ADMIN" PUT $ACCESS/admin/clinics/$CLINIC/patients/$ID "{\"clinicianId\":\"$DOCTOR_ID\"}")"
 want "order a blood count" 201 "$(send "$DOCTOR" POST $ORDERS "$CBC")"; FIRST=$(field id < "$OUT")
@@ -90,6 +90,6 @@ want "cancel the second order" 204 \
 want "FHIR shows it as revoked" revoked \
   "$(curl -sSf -H "X-FHIR-Key: $FHIR_API_KEY" -H "Cache-Control: no-cache" http://localhost:8082/fhir/ServiceRequest/$SECOND | field status)"
 want "patient withdraws consent" 204 "$(send "$PATIENT" POST $ACCESS/consents/$CONSENT/withdraw)"
-want "orders hidden after withdrawal" 403 "$(send "$DOCTOR" GET $ORDERS)"
+want "orders hidden after withdrawal" 404 "$(send "$DOCTOR" GET $ORDERS)"
 rm -f "$OUT"
 echo "All order checks passed."

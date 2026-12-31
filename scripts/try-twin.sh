@@ -125,6 +125,6 @@ want "last visit" "Follow up" "$(twin 't["lastVisit"]["reason"]')"
 echo; python3 -m json.tool "$OUT"; echo
 want "patient cannot use this route" 403 "$(send "$PATIENT" GET $TWIN)"
 want "patient withdraws consent" 204 "$(send "$PATIENT" POST $ACCESS/consents/$CONSENT/withdraw)"
-want "twin hidden after withdrawal" 403 "$(send "$DOCTOR" GET $TWIN)"
+want "twin hidden after withdrawal" 404 "$(send "$DOCTOR" GET $TWIN)"
 rm -rf "$WORK" "$OUT"
 echo "All digital twin checks passed."

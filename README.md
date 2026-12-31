@@ -207,6 +207,9 @@ Defined roles:
 - `clinician`
 - `lab-technician`
 - `patient`
+- `nurse`: reads records, writes intake, visits and uploads, and drafts test requests
+
+A caller who may not see a patient gets 404. A role that may not do an action gets 403.
 
 The lab-technician role does not yet have implemented features.
 
@@ -250,7 +253,7 @@ Authorization: Bearer <access-token>
 | Files | `POST /api/patients/{id}/documents/{docId}/versions` | Clinician |
 | Orders | `POST /api/patients/{id}/orders` | Clinician, with consent |
 | Orders | `GET /api/patients/{id}/orders` | Clinician, with consent |
-| Orders | `POST /api/patients/{id}/orders/{orderId}/sign` | The ordering clinician, with consent |
+| Orders | `POST /api/patients/{id}/orders/{orderId}/sign` | Any clinician with access |
 | Orders | `POST /api/patients/{id}/orders/{orderId}/status` | Clinician, with consent |
 | Patient Graph | `GET /api/patients/{id}/graph` | Clinician, with consent |
 | Digital Twin | `GET /api/patients/{id}/twin` | Clinician, with consent |

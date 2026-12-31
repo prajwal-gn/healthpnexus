@@ -66,8 +66,16 @@ class NoteTest {
     @Test
     void nothingIsSavedWithoutAccess() throws Exception {
         when(access.mayReadRecord(anyString(), anyString())).thenReturn(false);
-        send("clinician", "/api/patients/1/encounters/2/intake", INTAKE).andExpect(status().isForbidden());
+        send("clinician", "/api/patients/1/encounters/2/intake", INTAKE).andExpect(status().isNotFound());
         verify(notes, never()).saveIntake(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void nurseCanSaveIntakeButNotAssess() throws Exception {
+        when(notes.saveIntake(anyString(), anyString(), anyString(), any())).thenReturn(Optional.of("9"));
+        send("nurse", "/api/patients/1/encounters/2/intake", INTAKE).andExpect(status().isCreated());
+        send("nurse", "/api/patients/1/encounters/2/assessments", "{\"notes\":\"x\"}")
+                .andExpect(status().isForbidden());
     }
 
     @Test

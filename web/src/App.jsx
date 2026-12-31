@@ -3,7 +3,7 @@ import Patient from './Patient.jsx';
 import { keycloak } from './auth.js';
 import { useLoad } from './useLoad.js';
 
-const ROLES = { admin: 'Admin', clinician: 'Clinician', 'lab-technician': 'Lab technician', patient: 'Patient' };
+const ROLES = { admin: 'Admin', clinician: 'Clinician', nurse: 'Nurse', 'lab-technician': 'Lab technician', patient: 'Patient' };
 
 export default function App() {
   if (!keycloak.authenticated) {
@@ -22,6 +22,7 @@ function Home() {
   const { data: me, error } = useLoad('/api/access/me');
   const name = keycloak.tokenParsed.name || keycloak.tokenParsed.preferred_username;
   const roles = me?.roles.filter((role) => role in ROLES) ?? [];
+  const staff = roles.includes('clinician') || roles.includes('nurse');
 
   return (
     <>
@@ -36,9 +37,9 @@ function Home() {
         <p className="notice">Development version. Use made-up data only.</p>
         {error && <p role="alert">{error.message}. Is the Access service running on port 8090?</p>}
         {!me && !error && <p>Checking your account…</p>}
-        {roles.includes('clinician') && <Clinician />}
+        {staff && <Clinician />}
         {roles.includes('patient') && <Patient />}
-        {me && !roles.includes('clinician') && !roles.includes('patient')
+        {me && !staff && !roles.includes('patient')
           && <p className="panel">There are no screens for your role yet.</p>}
       </main>
     </>

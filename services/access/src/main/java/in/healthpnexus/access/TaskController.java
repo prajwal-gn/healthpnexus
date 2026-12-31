@@ -131,7 +131,7 @@ public class TaskController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (patient.userId() == null || !isAdult(patient.birthDate())
                 || !consents.check(clinicianId, patient.userId(), Purpose.TREATMENT, DataScope.EVERYTHING)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }
 

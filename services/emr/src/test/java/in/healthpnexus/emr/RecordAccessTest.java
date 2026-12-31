@@ -50,20 +50,20 @@ class RecordAccessTest {
     void noConsentIsDenied() throws Exception {
         givenPatient("1990-01-01", true);
         when(access.mayReadRecord(any(), any())).thenReturn(false);
-        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isNotFound());
     }
 
     @Test
     void unlinkedPatientIsDenied() throws Exception {
         givenPatient("1990-01-01", false);
-        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 
     @Test
     void childIsDenied() throws Exception {
         givenPatient(LocalDate.now().minusYears(10).toString(), true);
-        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/patients/1/record").with(role("clinician"))).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 

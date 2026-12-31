@@ -53,21 +53,21 @@ class TwinTest {
     void noConsentReadsNothing() throws Exception {
         givenPatient("1990-01-01", true);
         when(access.mayReadRecord(any(), any())).thenReturn(false);
-        mvc.perform(twinAs("clinician")).andExpect(status().isForbidden());
+        mvc.perform(twinAs("clinician")).andExpect(status().isNotFound());
         verify(fhir, never()).newest(any(), any(), any());
     }
 
     @Test
     void unlinkedPatientIsDenied() throws Exception {
         givenPatient("1990-01-01", false);
-        mvc.perform(twinAs("clinician")).andExpect(status().isForbidden());
+        mvc.perform(twinAs("clinician")).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 
     @Test
     void childIsDenied() throws Exception {
         givenPatient(LocalDate.now().minusYears(10).toString(), true);
-        mvc.perform(twinAs("clinician")).andExpect(status().isForbidden());
+        mvc.perform(twinAs("clinician")).andExpect(status().isNotFound());
         verifyNoInteractions(access);
     }
 

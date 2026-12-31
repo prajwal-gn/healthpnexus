@@ -41,7 +41,7 @@ public class GraphController {
                 && access.mayReadRecord(auth.getToken().getTokenValue(), userId);
         log.info("graph read patient={} by={} allowed={}", patientId, auth.getName(), allowed);
         if (!allowed) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         var visits = fhir.search("Encounter", patientId);
         var intakes = fhir.search("QuestionnaireResponse", patientId);
