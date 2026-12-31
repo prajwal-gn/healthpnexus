@@ -123,6 +123,25 @@ class VerificationTest {
     }
 
     @Test
+    void versionedEndpointsReturnSharedApiResponse() throws Exception {
+        int id = givenCase(true);
+
+        mvc.perform(get("/api/v1/patients/" + patient + "/verification-cases")
+                        .with(role("clinician")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(id))
+                .andExpect(jsonPath("$.message").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
+
+        mvc.perform(get("/api/v1/patients/" + patient + "/verification-cases/" + id)
+                        .with(role("clinician")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(id));
+    }
+
+    @Test
     void consentRefusalStaysForbidden() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {

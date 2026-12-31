@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/api/patients/{patientId}/verification-cases")
+@RequestMapping({
+        "/api/patients/{patientId}/verification-cases",
+        "/api/v1/patients/{patientId}/verification-cases"
+})
 public class VerificationController {
     private final VerificationService service;
 

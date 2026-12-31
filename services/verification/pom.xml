@@ -19,6 +19,14 @@
         <java.version>21</java.version>
     </properties>
 
+    <repositories>
+        <repository>
+            <id>github</id>
+            <name>HealthPNexus GitHub Packages</name>
+            <url>https://maven.pkg.github.com/prajwal-gn/healthpnexus</url>
+        </repository>
+    </repositories>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -60,6 +68,11 @@
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>in.healthpnexus</groupId>
+            <artifactId>healthpnexus-common</artifactId>
+            <version>0.1.0</version>
         </dependency>
     </dependencies>
 
