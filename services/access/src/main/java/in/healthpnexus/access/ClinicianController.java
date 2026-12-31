@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -29,13 +30,17 @@ public class ClinicianController {
 
     private final JdbcClient db;
 
-    ClinicianController(JdbcClient db) {
+    private final AuditLog audit;
+
+    ClinicianController(JdbcClient db, AuditLog audit) {
         this.db = db;
+        this.audit = audit;
     }
 
     /** Adds a clinician, or updates the one already listed. */
     @PutMapping("/api/admin/clinicians/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     void save(Authentication auth, @PathVariable UUID userId, @RequestBody Details details) {
         String name = text(details.name(), 200);
         String speciality = text(details.speciality(), 100);
@@ -54,6 +59,7 @@ public class ClinicianController {
                     .param("speciality", speciality)
                     .update();
         }
+        audit.add(auth.getName(), "clinician.save", userId, null, null, true);
         log.info("clinician saved id={} by={}", userId, auth.getName());
     }
 

@@ -20,6 +20,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /** Every error has the shape {"error": {"code", "message", "requestId"}}. */
 @RestControllerAdvice
 public class ApiErrors extends ResponseEntityExceptionHandler {
+    private final AuditLog audit;
+
+    ApiErrors(AuditLog audit) {
+        this.audit = audit;
+    }
 
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
@@ -28,6 +33,10 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
         // The contract uses 422 for invalid input. The unversioned paths keep 400.
         if (status.value() == 400 && http.getAttribute(RequestFilter.V1) != null) {
             status = HttpStatus.valueOf(422);
+        }
+        if (status.value() == 403 && http.getUserPrincipal() != null) {
+            audit.add(http.getUserPrincipal().getName(), "request.denied",
+                    http.getMethod() + " " + http.getRequestURI(), null, null, false);
         }
         // Only reasons written in our own code are shown; framework messages may repeat input.
         String reason = ex instanceof ResponseStatusException e ? e.getReason() : null;

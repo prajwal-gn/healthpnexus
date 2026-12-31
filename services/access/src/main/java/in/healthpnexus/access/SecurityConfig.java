@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, AuditLog audit) throws Exception {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(new KeycloakRoleConverter());
 
@@ -36,7 +36,11 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e
                     .authenticationEntryPoint(SecurityConfig::unauthenticated)
-                    .accessDeniedHandler((request, response, denied) -> ApiErrors.write(request, response, 403)))
+                    .accessDeniedHandler((request, response, denied) -> {
+                        audit.add(request.getUserPrincipal().getName(), "request.denied",
+                                request.getMethod() + " " + request.getRequestURI(), null, null, false);
+                        ApiErrors.write(request, response, 403);
+                    }))
             .oauth2ResourceServer(o -> o
                     .authenticationEntryPoint(SecurityConfig::unauthenticated)
                     .jwt(j -> j.jwtAuthenticationConverter(converter)));

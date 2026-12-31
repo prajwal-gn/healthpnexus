@@ -18,11 +18,15 @@ public class ConsentService {
 
     private final PatientRecords records;
 
-    public ConsentService(JdbcClient db, PatientRecords records) {
+    private final AuditLog audit;
+
+    public ConsentService(JdbcClient db, PatientRecords records, AuditLog audit) {
         this.db = db;
+        this.audit = audit;
         this.records = records;
     }
 
+    @Transactional
     public Consent grant(String patientId, String granteeId, Purpose purpose, DataScope scope, int validDays) {
         OffsetDateTime now = now();
         Consent consent = new Consent(UUID.randomUUID(), patientId, granteeId, purpose, scope,
@@ -38,6 +42,7 @@ public class ConsentService {
                 .param("created", now)
                 .param("expires", consent.expiresAt())
                 .update();
+        audit.add(patientId, "consent.grant", consent.id(), null, patientId, true);
         return consent;
     }
 
@@ -53,8 +58,9 @@ public class ConsentService {
      * a repeated grant cannot keep access open. Returns false if this patient has no active
      * consent with that id.
      */
+    @Transactional
     public boolean withdraw(String patientId, UUID id) {
-        return db.sql("""
+        boolean withdrawn = db.sql("""
                 UPDATE consent SET withdrawn_at = :now
                 WHERE patient_id = :patient AND withdrawn_at IS NULL
                   AND (grantee_id, purpose, data_scope) IN (
@@ -64,6 +70,10 @@ public class ConsentService {
                 .param("id", id)
                 .param("patient", patientId)
                 .update() > 0;
+        if (withdrawn) {
+            audit.add(patientId, "consent.withdraw", id, null, patientId, true);
+        }
+        return withdrawn;
     }
 
     /** Denies unless an active consent matches and both are in one clinic. Every decision is recorded. */
@@ -97,6 +107,7 @@ public class ConsentService {
                 .param("consent", consentId.orElse(null))
                 .param("now", now)
                 .update();
+        audit.add(requesterId, "access.check", consentId.orElse(null), null, patientId, allowed);
         return allowed;
     }
 

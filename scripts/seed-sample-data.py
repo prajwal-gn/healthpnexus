@@ -214,6 +214,10 @@ def main():
             save("clinicians", call("list clinicians", 200, patient_token, "GET", f"{ACCESS}/clinicians"))
 
     save("tasks", call("list tasks", 200, doctor, "GET", f"{ACCESS}/tasks"))
+    log = call("admin reads the audit log", 200, admin, "GET", f"{ACCESS}/admin/audit?patientId={pid}")
+    require("the refused access is in the log",
+            any(e["action"] == "access.check" and e["outcome"] == "denied" for e in log["items"]))
+    save("audit", log)
     clinics = call("doctor sees own clinics", 200, doctor, "GET", f"{ACCESS}/clinics/mine")
     mine = next(c for c in clinics if c["id"] == clinic)
     require("three patients in the clinic", len(mine["patients"]) == 3)

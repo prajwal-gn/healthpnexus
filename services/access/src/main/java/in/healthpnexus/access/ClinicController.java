@@ -43,12 +43,16 @@ public class ClinicController {
 
     private final JdbcClient db;
 
-    ClinicController(JdbcClient db) {
+    private final AuditLog audit;
+
+    ClinicController(JdbcClient db, AuditLog audit) {
         this.db = db;
+        this.audit = audit;
     }
 
     @PostMapping("/api/admin/clinics")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     Map<String, UUID> create(Authentication auth, @RequestBody NewClinic request) {
         String name = request.name() == null ? "" : request.name().strip();
         if (name.isEmpty() || name.length() > 200) {
@@ -61,6 +65,7 @@ public class ClinicController {
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
+        audit.add(auth.getName(), "clinic.create", id, null, null, true);
         log.info("clinic created id={} by={}", id, auth.getName());
         return Map.of("id", id);
     }
@@ -77,6 +82,7 @@ public class ClinicController {
             db.sql("INSERT INTO clinic_staff (clinic_id, user_id) VALUES (?, ?)")
                     .params(clinicId, userId.toString()).update();
         }
+        audit.add(auth.getName(), "clinic.staff_add", clinicId + "/" + userId, null, null, true);
         log.info("clinic staff added clinic={} user={} by={}", clinicId, userId, auth.getName());
     }
 
@@ -89,6 +95,7 @@ public class ClinicController {
                 .params(clinicId, userId.toString()).update();
         db.sql("DELETE FROM clinic_staff WHERE clinic_id = ? AND user_id = ?")
                 .params(clinicId, userId.toString()).update();
+        audit.add(auth.getName(), "clinic.staff_remove", clinicId + "/" + userId, null, null, true);
         log.info("clinic staff removed clinic={} user={} by={}", clinicId, userId, auth.getName());
     }
 
@@ -112,6 +119,7 @@ public class ClinicController {
             db.sql("INSERT INTO clinic_patient (clinician_id, clinic_id, patient_id) VALUES (?, ?, ?)")
                     .params(clinician, clinicId, patientId).update();
         }
+        audit.add(auth.getName(), "clinic.patient_save", clinicId, patientId, null, true);
         log.info("clinic patient saved clinic={} patient={} by={}", clinicId, patientId, auth.getName());
     }
 

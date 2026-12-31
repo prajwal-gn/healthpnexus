@@ -15,6 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,7 +45,14 @@ public class TaskController {
     private final ConsentService consents;
     private final PatientRecords records;
 
-    TaskController(JdbcClient db, ConsentService consents, PatientRecords records) {
+    private final AuditLog audit;
+    private final TransactionTemplate transaction;
+
+    TaskController(JdbcClient db, ConsentService consents, PatientRecords records, AuditLog audit,
+                   PlatformTransactionManager transactions) {
+        this.audit = audit;
+        // Not @Transactional: a refused create must still keep the access check in the log.
+        this.transaction = new TransactionTemplate(transactions);
         this.db = db;
         this.consents = consents;
         this.records = records;
@@ -69,12 +79,15 @@ public class TaskController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The assignee is not in the patient's clinic");
         }
         UUID id = UUID.randomUUID();
-        db.sql("""
-                INSERT INTO task (id, title, patient_id, creator_id, assignee_id, due_on, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)""")
-                .params(id, title, request.patientId(), auth.getName(), assignee, request.dueOn(),
-                        OffsetDateTime.now(ZoneOffset.UTC))
-                .update();
+        transaction.executeWithoutResult(status -> {
+            db.sql("""
+                    INSERT INTO task (id, title, patient_id, creator_id, assignee_id, due_on, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)""")
+                    .params(id, title, request.patientId(), auth.getName(), assignee, request.dueOn(),
+                            OffsetDateTime.now(ZoneOffset.UTC))
+                    .update();
+            audit.add(auth.getName(), "task.create", id, request.patientId(), null, true);
+        });
         log.info("task created id={} patient={} by={}", id, request.patientId(), auth.getName());
         return Map.of("id", id);
     }
@@ -94,6 +107,7 @@ public class TaskController {
 
     @PostMapping("/api/tasks/{id}/done")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     void done(Authentication auth, @PathVariable UUID id) {
         Task task = list(auth).stream().filter(t -> t.id().equals(id)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -107,6 +121,7 @@ public class TaskController {
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
+        audit.add(auth.getName(), "task.done", id, task.patientId(), null, true);
         log.info("task done id={} by={}", id, auth.getName());
     }
 

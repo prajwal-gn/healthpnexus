@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": "aud_55",
+      "at": "2026-12-31T07:27:31.636961Z",
+      "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+      "action": "access.check",
+      "recordId": null,
+      "patientId": null,
+      "outcome": "denied",
+      "requestId": "req_fede0a1f97e640d68226110131c78f13"
+    },
+    {
+      "id": "aud_53",
+      "at": "2026-12-31T07:27:31.585884Z",
+      "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+      "action": "access.check",
+      "recordId": null,
+      "patientId": null,
+      "outcome": "denied",
+      "requestId": "req_eef9377400bc4734bac5a2bd46a87922"
+    },
+    {
+      "id": "aud_52",
+      "at": "2026-12-31T07:27:31.544079Z",
+      "actorId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+      "action": "access.check",
+      "recordId": null,
+      "patientId": null,
+      "outcome": "denied",
+      "requestId": "req_4cedd5e5d979444595198fa5acfa877a"
+    },
+    {
+      "id": "aud_51",
+      "at": "2026-12-31T07:27:31.434964Z",
+      "actorId": "2ef4162d-a776-41c9-b40b-bf928d963c5f",
+      "action": "clinic.patient_save",
+      "recordId": "5c4336fa-6990-4982-851c-82b908d7b743",
+      "patientId": "1456",
+      "outcome": "allowed",
+      "requestId": "req_b583650d720a44718b1ecf2471f5202d"
+    }
+  ],
+  "nextCursor": null
+}
