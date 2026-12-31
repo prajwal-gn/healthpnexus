@@ -47,13 +47,13 @@ class AuditTest {
         consents.check("stranger", patient, Purpose.TREATMENT, DataScope.EVERYTHING);
         mvc.perform(get("/api/v1/admin/audit").param("patientId", record).with(role("admin")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].action").value("access.check"))
-                .andExpect(jsonPath("$.items[0].outcome").value("denied"))
-                .andExpect(jsonPath("$.items[1].action").value("consent.grant"));
+                .andExpect(jsonPath("$.data.items[0].action").value("access.check"))
+                .andExpect(jsonPath("$.data.items[0].outcome").value("denied"))
+                .andExpect(jsonPath("$.data.items[1].action").value("consent.grant"));
         mvc.perform(get("/api/v1/admin/audit").param("patientId", record).param("limit", "1")
                         .with(role("admin")))
-                .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.nextCursor").isNotEmpty());
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.nextCursor").isNotEmpty());
     }
 
     @Test
