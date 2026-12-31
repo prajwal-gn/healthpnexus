@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './auth.js';
 
 /** Loads one address. Answers that arrive after the screen has moved on are ignored. */
-export function useLoad(path) {
+export function useLoad(path, version = 0) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     let current = true;
@@ -11,6 +11,6 @@ export function useLoad(path) {
       .then((data) => current && setState({ data }))
       .catch((error) => current && setState({ error }));
     return () => { current = false; };
-  }, [path]);
+  }, [path, version]);
   return state;
 }

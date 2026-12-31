@@ -5,18 +5,19 @@ import PatientView from './PatientView.jsx';
 import { useLoad } from './useLoad.js';
 
 export default function Clinician() {
-  const [patientId, setPatientId] = useState(null);
+  const [chosen, setChosen] = useState(null);
+  const open = (patientId) => setChosen((last) => ({ patientId, times: (last?.times ?? 0) + 1 }));
 
   return (
     <div className="columns">
       <aside>
-        <Search onOpen={setPatientId} />
-        <MyPatients onOpen={setPatientId} />
+        <Search onOpen={open} />
+        <MyPatients onOpen={open} />
       </aside>
       <section>
-        {patientId
+        {chosen
           // The key starts a fresh view, so one patient's data is never shown under another.
-          ? <PatientView key={patientId} patientId={patientId} />
+          ? <PatientView key={chosen.times} patientId={chosen.patientId} />
           : <p className="panel">Search for a patient, or choose one from your clinics.</p>}
       </section>
     </div>

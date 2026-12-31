@@ -29,3 +29,6 @@ th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #e2
 td.low, td.high { font-weight: 600; color: #9b1c1c; }
 .visit { border-top: 1px solid #e2e8ee; padding: 0.5rem 0; }
 .notes { margin-top: 0.5rem; padding-left: 0.75rem; border-left: 3px solid #e0f0f3; }
+select { display: block; margin: 0.25rem 0 0.75rem; padding: 0.5rem; max-width: 100%; font: inherit; }
+li { margin-bottom: 0.4rem; }
+button:disabled { opacity: 0.5; cursor: default; }

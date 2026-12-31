@@ -1,4 +1,5 @@
 import Clinician from './Clinician.jsx';
+import Patient from './Patient.jsx';
 import { keycloak } from './auth.js';
 import { useLoad } from './useLoad.js';
 
@@ -35,9 +36,10 @@ function Home() {
         <p className="notice">Development version. Use made-up data only.</p>
         {error && <p role="alert">{error.message}. Is the Access service running on port 8090?</p>}
         {!me && !error && <p>Checking your account…</p>}
-        {me && (roles.includes('clinician')
-          ? <Clinician />
-          : <p className="panel">There are no screens for your role yet.</p>)}
+        {roles.includes('clinician') && <Clinician />}
+        {roles.includes('patient') && <Patient />}
+        {me && !roles.includes('clinician') && !roles.includes('patient')
+          && <p className="panel">There are no screens for your role yet.</p>}
       </main>
     </>
   );
