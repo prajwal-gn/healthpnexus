@@ -254,6 +254,12 @@ Authorization: Bearer <access-token>
 | Patient Graph | `GET /api/patients/{id}/graph` | Clinician, with consent |
 | Digital Twin | `GET /api/patients/{id}/twin` | Clinician, with consent |
 
+## API version 1
+
+The Access service also serves its routes under `/api/v1`, for example `/api/v1/me`. There, invalid
+input returns 422. Errors from this service look like
+`{"error": {"code", "message", "requestId"}}`, and responses carry `X-Request-Id`.
+
 ## Consent Rules
 
 - No consent means no access.

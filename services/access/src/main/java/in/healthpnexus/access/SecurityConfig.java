@@ -1,9 +1,14 @@
 package in.healthpnexus.access;
 
+import java.io.IOException;
+
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -29,7 +34,18 @@ public class SecurityConfig {
             // Callers send a bearer token, never a cookie, so CSRF protection is not needed.
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)));
+            .exceptionHandling(e -> e
+                    .authenticationEntryPoint(SecurityConfig::unauthenticated)
+                    .accessDeniedHandler((request, response, denied) -> ApiErrors.write(request, response, 403)))
+            .oauth2ResourceServer(o -> o
+                    .authenticationEntryPoint(SecurityConfig::unauthenticated)
+                    .jwt(j -> j.jwtAuthenticationConverter(converter)));
         return http.build();
+    }
+
+    private static void unauthenticated(HttpServletRequest request, HttpServletResponse response,
+                                        AuthenticationException cause) throws IOException {
+        response.setHeader("WWW-Authenticate", "Bearer");
+        ApiErrors.write(request, response, 401);
     }
 }
