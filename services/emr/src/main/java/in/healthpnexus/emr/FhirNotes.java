@@ -116,6 +116,13 @@ public class FhirNotes {
         item(items, "oxygenSaturation", "valueInteger", intake.oxygenSaturation());
         item(items, "weightKg", "valueDecimal", intake.weightKg());
         item(items, "allergies", "valueString", intake.allergies());
+        item(items, "waistCm", "valueDecimal", intake.waistCm());
+        item(items, "waistMeasuredOn", "valueDate", asText(intake.waistMeasuredOn()));
+        item(items, "waistTapeSite", "valueString", intake.waistTapeSite());
+        item(items, "previousWaistCm", "valueDecimal", intake.previousWaistCm());
+        item(items, "waistCmMissing", "valueString", asText(intake.waistCmMissing()));
+        item(items, "waistTapeSiteMissing", "valueString", asText(intake.waistTapeSiteMissing()));
+        item(items, "previousWaistCmMissing", "valueString", asText(intake.previousWaistCmMissing()));
         return Map.of("resourceType", "QuestionnaireResponse", "status", "completed",
                 "identifier", Map.of("system", INTAKE_SYSTEM, "value", encounterId),
                 "subject", Map.of("reference", "Patient/" + patientId),
@@ -157,6 +164,10 @@ public class FhirNotes {
         entry.put("author", userId(impression.get("assessor")));
         entry.put("createdAt", impression.get("date"));
         return entry;
+    }
+
+    private static String asText(Object value) {
+        return value == null ? null : value.toString();
     }
 
     private static void item(List<Map<String, Object>> items, String linkId, String type, Object value) {
