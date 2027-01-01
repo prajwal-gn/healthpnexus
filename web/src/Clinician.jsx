@@ -36,7 +36,7 @@ function Search({ onOpen }) {
     try {
       setFound(await api('/api/emr/patients/search', { mobile }));
     } catch (e) {
-      setError(e.status === 400 ? 'Enter a 10-digit Indian mobile number.' : e.message);
+      setError(e.status === 422 ? 'Enter a 10-digit Indian mobile number.' : e.message);
     }
   }
 

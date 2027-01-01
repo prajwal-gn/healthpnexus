@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { api } from './auth.js';
 
 const PROBLEMS = {
-  400: 'Check what you entered.',
   403: 'Your role does not allow this.',
   404: 'Not found, or you no longer have access to this patient.',
   409: 'This changed in the meantime. Look at it again.',
   413: 'The file is too large. The limit is 10 MB.',
   415: 'This kind of file is not supported.',
-  422: 'No text could be read from this report.',
 };
 
 /** Sends a change, says how it went, and then reloads the list. */

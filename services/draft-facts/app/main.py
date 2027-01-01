@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi import Path as PathParam
 from pydantic import BaseModel
 
+from .api_rules import add_api_rules
 from .auth import ClinicianOnly, User, keycloak_keys
 from .extract import UnreadableReport, parse_lines, pdf_text
 from .files import FileStorage
@@ -22,6 +23,7 @@ class Decision(BaseModel):
 
 def create_app(verify: ClinicianOnly, files: FileStorage, store) -> FastAPI:
     app = FastAPI(title="Draft Facts")
+    add_api_rules(app)
 
     def clinician(authorization: Annotated[str | None, Header()] = None) -> User:
         return verify(authorization)

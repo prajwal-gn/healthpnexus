@@ -18,7 +18,9 @@ async function call(path, options = {}) {
     headers: { ...options.headers, Authorization: `Bearer ${keycloak.token}` },
   });
   if (!response.ok) {
-    const error = new Error(`Request failed (HTTP ${response.status})`);
+    // every service answers an error with {"error": {"code", "message", "requestId"}}
+    const problem = (await response.json().catch(() => null))?.error;
+    const error = new Error(problem?.message ?? `Request failed (HTTP ${response.status})`);
     error.status = response.status;
     throw error;
   }
@@ -36,7 +38,9 @@ export async function api(path, body) {
   const response = await call(path, options);
   if (response.status === 204) return null;
   const text = await response.text();
-  return text ? JSON.parse(text) : null;
+  const answer = text ? JSON.parse(text) : null;
+  // some services wrap the result as {success, message, data, timestamp}
+  return answer?.success === true && 'data' in answer && 'timestamp' in answer ? answer.data : answer;
 }
 
 /** Some actions are for clinicians only. The services enforce this; the screens just hide the buttons. */

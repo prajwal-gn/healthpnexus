@@ -12,7 +12,7 @@ export default defineConfig({
     strictPort: true, // Keycloak only accepts sign-ins from this port
     proxy: Object.fromEntries(Object.entries(SERVICES).map(([name, port]) => [`/api/${name}`, {
       target: `http://127.0.0.1:${port}`,
-      rewrite: (path) => path.replace(`/api/${name}`, '/api'),
+      rewrite: (path) => path.replace(`/api/${name}`, '/api/v1'),
     }])),
   },
 });

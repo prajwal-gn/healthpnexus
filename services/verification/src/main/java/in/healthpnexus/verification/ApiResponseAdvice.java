@@ -29,9 +29,9 @@ public class ApiResponseAdvice implements ResponseBodyAdvice<Object> {
             ServerHttpRequest request,
             ServerHttpResponse response) {
 
-        String path = request.getURI().getPath();
-
-        if (!path.startsWith("/api/v1/")) {
+        // RequestFilter removes "v1" from the path, so ask it instead of reading the path.
+        if (!(request instanceof org.springframework.http.server.ServletServerHttpRequest servletRequest)
+                || servletRequest.getServletRequest().getAttribute(RequestFilter.V1) == null) {
             return body;
         }
 
