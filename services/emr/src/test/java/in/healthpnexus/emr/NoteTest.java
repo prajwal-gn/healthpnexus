@@ -91,6 +91,20 @@ class NoteTest {
     }
 
     @Test
+    void rejectsWaistValueTogetherWithMissingReason() throws Exception {
+        send("nurse", "/api/patients/1/encounters/2/intake",
+                "{\"complaint\":\"Fever\",\"waistCm\":90,\"waistCmMissing\":\"UNKNOWN\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsFutureWaistDate() throws Exception {
+        send("nurse", "/api/patients/1/encounters/2/intake",
+                "{\"complaint\":\"Fever\",\"waistCm\":90,\"waistMeasuredOn\":\"2999-01-01\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void anotherPatientsVisitIsNotFound() throws Exception {
         send("clinician", "/api/patients/1/encounters/3/assessments", "{\"notes\":\"x\"}")
                 .andExpect(status().isNotFound());
@@ -98,11 +112,13 @@ class NoteTest {
 
     @Test
     void intakeSurvivesTheRoundTrip() {
-        var intake = new Intake("Fever", new BigDecimal("38.4"), 92, null, null, null, null, "");
+        var intake = new Intake("Fever", new BigDecimal("38.4"), 92, null, null, null, null, "",
+                null, null, null, null, Intake.Missing.UNKNOWN, null, null);
         var read = FhirNotes.toIntake(FhirNotes.intakeResource("1", "2", "doctor", intake));
         assertEquals("Fever", read.get("complaint"));
         assertEquals(92, read.get("pulse"));
         assertEquals("doctor", read.get("recordedBy"));
+        assertEquals("UNKNOWN", read.get("waistCmMissing"));
     }
 
     @Test

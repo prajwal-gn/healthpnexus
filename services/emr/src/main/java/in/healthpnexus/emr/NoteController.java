@@ -1,6 +1,8 @@
 package in.healthpnexus.emr;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -118,8 +120,27 @@ public class NoteController {
         if ((i.systolic() == null) != (i.diastolic() == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
+        String tapeSite = text(i.waistTapeSite(), 100);
+        within(i.waistCm(), 20, 300);
+        within(i.previousWaistCm(), 20, 300);
+        notBoth(i.waistCm() != null, i.waistCmMissing());
+        notBoth(!tapeSite.isEmpty(), i.waistTapeSiteMissing());
+        notBoth(i.previousWaistCm() != null, i.previousWaistCmMissing());
+        LocalDate measured = i.waistMeasuredOn();
+        // A date needs a value, and cannot be in the future.
+        if (measured != null && (i.waistCm() == null
+                || measured.isAfter(LocalDate.now(ZoneId.of("Asia/Kolkata"))))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
         return new Intake(complaint, i.temperatureC(), i.pulse(), i.systolic(), i.diastolic(),
-                i.oxygenSaturation(), i.weightKg(), allergies);
+                i.oxygenSaturation(), i.weightKg(), allergies, i.waistCm(), measured, tapeSite,
+                i.previousWaistCm(), i.waistCmMissing(), i.waistTapeSiteMissing(), i.previousWaistCmMissing());
+    }
+
+    private static void notBoth(boolean hasValue, Intake.Missing reason) {
+        if (hasValue && reason != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
     }
 
     private static void within(Number value, double min, double max) {
