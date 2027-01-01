@@ -1,5 +1,6 @@
 package in.healthpnexus.emr;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,16 +31,26 @@ public class FhirPatients {
 
     /** Returns the new FHIR id, or empty if a patient with this ABHA number already exists. */
     public Optional<String> create(NewPatient patient) {
+        Idempotency.Retry retry = Idempotency.retry();
         try {
+            if (retry != null) {
+                Optional<String> done = Idempotency.earlier(fhir, "Patient", retry);
+                if (done.isPresent()) {
+                    return done;
+                }
+            }
+            // One condition only: the ABHA number if there is one, otherwise the retry key.
+            String condition = patient.abhaNumber() != null ? "identifier=" + ABHA_SYSTEM + "|" + patient.abhaNumber()
+                    : retry != null ? retry.query() : null;
             var response = fhir.post().uri("/Patient")
                     .contentType(MediaType.parseMediaType("application/fhir+json"))
                     .header("Prefer", "return=representation")
                     .headers(headers -> {
-                        if (patient.abhaNumber() != null) {
-                            headers.add("If-None-Exist", "identifier=" + ABHA_SYSTEM + "|" + patient.abhaNumber());
+                        if (condition != null) {
+                            headers.add("If-None-Exist", condition);
                         }
                     })
-                    .body(toFhir(patient))
+                    .body(withRetry(toFhir(patient), retry))
                     .retrieve()
                     .toEntity(new ParameterizedTypeReference<Map<String, Object>>() { });
             if (response.getStatusCode().value() != HttpStatus.CREATED.value()) {
@@ -79,6 +90,20 @@ public class FhirPatients {
         return Map.of("id", Objects.toString(patient.get("id"), ""), "name", name,
                 "gender", Objects.toString(patient.get("gender"), ""),
                 "birthDate", Objects.toString(patient.get("birthDate"), ""));
+    }
+
+    /** Adds the retry key next to any ABHA number. */
+    static Map<String, Object> withRetry(Map<String, Object> resource, Idempotency.Retry retry) {
+        if (retry == null) {
+            return resource;
+        }
+        List<Object> identifiers = new ArrayList<>();
+        if (resource.get("identifier") instanceof List<?> existing) {
+            identifiers.addAll(existing);
+        }
+        identifiers.addAll(retry.identifiers());
+        resource.put("identifier", identifiers);
+        return resource;
     }
 
     static Map<String, Object> toFhir(NewPatient patient) {

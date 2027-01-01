@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -47,9 +50,11 @@ public class TaskController {
 
     private final AuditLog audit;
     private final TransactionTemplate transaction;
+    private final RetryKeys retries;
 
     TaskController(JdbcClient db, ConsentService consents, PatientRecords records, AuditLog audit,
-                   PlatformTransactionManager transactions) {
+                   PlatformTransactionManager transactions, RetryKeys retries) {
+        this.retries = retries;
         this.audit = audit;
         // Not @Transactional: a refused create must still keep the access check in the log.
         this.transaction = new TransactionTemplate(transactions);
@@ -60,7 +65,8 @@ public class TaskController {
 
     @PostMapping("/api/tasks")
     @ResponseStatus(HttpStatus.CREATED)
-    Map<String, UUID> create(Authentication auth, @RequestBody NewTask request) {
+    Map<String, UUID> create(Authentication auth, @RequestBody NewTask request,
+                             HttpServletRequest http, HttpServletResponse response) {
         String title = request.title() == null ? "" : request.title().strip();
         if (title.isEmpty() || title.length() > 200 || request.assigneeId() == null || request.dueOn() == null
                 || request.patientId() == null || !request.patientId().matches("[A-Za-z0-9-]{1,64}")) {
@@ -78,18 +84,23 @@ public class TaskController {
         if (shared == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The assignee is not in the patient's clinic");
         }
+        return Map.of("id", retries.once(http, response, auth.getName(), request,
+                () -> save(auth.getName(), title, assignee, request)));
+    }
+
+    private UUID save(String creator, String title, String assignee, NewTask request) {
         UUID id = UUID.randomUUID();
         transaction.executeWithoutResult(status -> {
             db.sql("""
                     INSERT INTO task (id, title, patient_id, creator_id, assignee_id, due_on, status, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)""")
-                    .params(id, title, request.patientId(), auth.getName(), assignee, request.dueOn(),
+                    .params(id, title, request.patientId(), creator, assignee, request.dueOn(),
                             OffsetDateTime.now(ZoneOffset.UTC))
                     .update();
-            audit.add(auth.getName(), "task.create", id, request.patientId(), null, true);
+            audit.add(creator, "task.create", id, request.patientId(), null, true);
         });
-        log.info("task created id={} patient={} by={}", id, request.patientId(), auth.getName());
-        return Map.of("id", id);
+        log.info("task created id={} patient={} by={}", id, request.patientId(), creator);
+        return id;
     }
 
     /** Tasks the signed-in clinician created or has to do, earliest due date first. */

@@ -8,6 +8,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -55,31 +56,79 @@ public class Idempotency extends RequestBodyAdviceAdapter {
         return body;
     }
 
-    /** Returns the id of the new resource, or of the one an earlier try created. */
-    static String create(RestClient fhir, String type, Map<String, Object> resource) {
-        ServletRequestAttributes attributes =
-                RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a ? a : null;
-        String key = attributes == null ? null : attributes.getRequest().getHeader("Idempotency-Key");
+    /** The key sent with this request, ready to be stored on the resource. */
+    record Retry(String token, String hash) {
+        String query() {
+            return "identifier=" + KEY_SYSTEM + "|" + token;
+        }
+
+        List<Map<String, Object>> identifiers() {
+            return List.of(Map.of("system", KEY_SYSTEM, "value", token),
+                    Map.of("system", HASH_SYSTEM, "value", hash));
+        }
+    }
+
+    /** Null if no key was sent, which only the old /api paths allow. */
+    static Retry retry() {
+        ServletRequestAttributes attributes = attributes();
+        if (attributes == null) {
+            return null;
+        }
+        HttpServletRequest request = attributes.getRequest();
+        String key = request.getHeader("Idempotency-Key");
         if (key == null) {
             // /api/v1 requires a key, so that a repeated request cannot create a second record.
-            if (attributes != null && attributes.getRequest().getAttribute(RequestFilter.V1) != null) {
+            if (request.getAttribute(RequestFilter.V1) != null) {
                 throw new ResponseStatusException(HttpStatus.valueOf(422), "Send an Idempotency-Key header");
             }
-            return (String) post(fhir, type, resource, null).getBody().get("id");
+            return null;
         }
         if (!key.matches("[A-Za-z0-9-]{8,64}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        HttpServletRequest request = attributes.getRequest();
         String token = sha256(request.getUserPrincipal().getName() + "\n" + request.getRequestURI() + "\n" + key);
-        String hash = String.valueOf(request.getAttribute(BODY_HASH));
+        return new Retry(token, String.valueOf(request.getAttribute(BODY_HASH)));
+    }
+
+    /** The id of the resource an earlier try with this key created, if there is one. */
+    static Optional<String> earlier(RestClient fhir, String type, Retry retry) {
+        Map<String, Object> bundle = fhir.get()
+                .uri("/{type}?identifier={token}", type, KEY_SYSTEM + "|" + retry.token())
+                .header("Cache-Control", "no-cache")
+                .retrieve().body(JSON);
+        if (!(bundle.get("entry") instanceof List<?> entries) || entries.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<?, ?> first = (Map<?, ?>) ((Map<?, ?>) entries.get(0)).get("resource");
+        boolean same = ((List<?>) first.get("identifier")).stream()
+                .anyMatch(i -> i instanceof Map<?, ?> identifier && HASH_SYSTEM.equals(identifier.get("system"))
+                        && retry.hash().equals(identifier.get("value")));
+        if (!same) {
+            throw new ResponseStatusException(HttpStatus.valueOf(422), "This key was used for a different request");
+        }
+        ServletRequestAttributes attributes = attributes();
+        if (attributes != null && attributes.getResponse() != null) {
+            attributes.getResponse().setHeader("Idempotency-Replayed", "true");
+        }
+        return Optional.of((String) first.get("id"));
+    }
+
+    private static ServletRequestAttributes attributes() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a ? a : null;
+    }
+
+    /** Returns the id of the new resource, or of the one an earlier try created. */
+    static String create(RestClient fhir, String type, Map<String, Object> resource) {
+        Retry retry = retry();
+        if (retry == null) {
+            return (String) post(fhir, type, resource, null).getBody().get("id");
+        }
         Map<String, Object> keyed = new LinkedHashMap<>(resource);
-        keyed.put("identifier", List.of(Map.of("system", KEY_SYSTEM, "value", token),
-                Map.of("system", HASH_SYSTEM, "value", hash)));
+        keyed.put("identifier", retry.identifiers());
 
         ResponseEntity<Map<String, Object>> response;
         try {
-            response = post(fhir, type, keyed, "identifier=" + KEY_SYSTEM + "|" + token);
+            response = post(fhir, type, keyed, retry.query());
         } catch (HttpClientErrorException e) {
             int status = e.getStatusCode().value();
             if (status == 409 || status == 412) {
@@ -91,21 +140,8 @@ public class Idempotency extends RequestBodyAdviceAdapter {
             return (String) response.getBody().get("id");
         }
 
-        Map<String, Object> bundle = fhir.get()
-                .uri("/{type}?identifier={token}", type, KEY_SYSTEM + "|" + token)
-                .header("Cache-Control", "no-cache")
-                .retrieve().body(JSON);
-        Map<?, ?> first = (Map<?, ?>) ((Map<?, ?>) ((List<?>) bundle.get("entry")).get(0)).get("resource");
-        boolean same = ((List<?>) first.get("identifier")).stream()
-                .anyMatch(i -> i instanceof Map<?, ?> identifier && HASH_SYSTEM.equals(identifier.get("system"))
-                        && hash.equals(identifier.get("value")));
-        if (!same) {
-            throw new ResponseStatusException(HttpStatus.valueOf(422), "This key was used for a different request");
-        }
-        if (attributes.getResponse() != null) {
-            attributes.getResponse().setHeader("Idempotency-Replayed", "true");
-        }
-        return (String) first.get("id");
+        return earlier(fhir, type, retry).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.CONFLICT, "The first request is still in progress"));
     }
 
     private static ResponseEntity<Map<String, Object>> post(RestClient fhir, String type,

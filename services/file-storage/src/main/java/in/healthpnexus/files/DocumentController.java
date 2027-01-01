@@ -3,8 +3,12 @@ package in.healthpnexus.files;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,13 +47,18 @@ public class DocumentController {
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, String> upload(Authentication auth, @PathVariable String patientId,
                                @RequestParam("file") MultipartFile file,
-                               @RequestParam("title") String title) throws IOException {
+                               @RequestParam("title") String title,
+                               HttpServletRequest request, HttpServletResponse response) throws IOException {
         checkId(patientId);
         checkTitle(title);
         byte[] content = file.getBytes();
         FileType type = typeOf(content);
         if (!documents.patientExists(patientId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Optional<String> done = earlier(request, response, auth, title, content);
+        if (done.isPresent()) {
+            return Map.of("id", done.get());
         }
         String id = store(patientId, type, content, key ->
                 documents.create(patientId, auth.getName(), title.strip(), key, type.mime, content));
@@ -62,12 +71,18 @@ public class DocumentController {
     Map<String, String> newVersion(Authentication auth, @PathVariable String patientId,
                                    @PathVariable String documentId,
                                    @RequestParam("file") MultipartFile file,
-                                   @RequestParam("title") String title) throws IOException {
+                                   @RequestParam("title") String title,
+                                   HttpServletRequest request, HttpServletResponse response) throws IOException {
         checkId(patientId);
         checkTitle(title);
         byte[] content = file.getBytes();
         FileType type = typeOf(content);
         Map<String, Object> old = documentOf(patientId, documentId);
+        // Checked first: after a successful try the old version is no longer current.
+        Optional<String> done = earlier(request, response, auth, title, content);
+        if (done.isPresent()) {
+            return Map.of("id", done.get());
+        }
         if (!"current".equals(old.get("status"))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
@@ -112,6 +127,19 @@ public class DocumentController {
                         .filename("document-" + documentId + "." + type.name().toLowerCase())
                         .build().toString())
                 .body(content);
+    }
+
+    private Optional<String> earlier(HttpServletRequest request, HttpServletResponse response, Authentication auth,
+                                     String title, byte[] content) {
+        RetryKey retry = RetryKey.read(request, auth.getName(), title.strip(), content);
+        if (retry == null) {
+            return Optional.empty();
+        }
+        Optional<String> done = documents.earlier(retry);
+        if (done.isPresent()) {
+            response.setHeader("Idempotency-Replayed", "true");
+        }
+        return done;
     }
 
     private String store(String patientId, FileType type, byte[] content, Function<String, String> save) {

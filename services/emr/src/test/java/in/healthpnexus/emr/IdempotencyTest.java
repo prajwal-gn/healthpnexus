@@ -63,6 +63,14 @@ class IdempotencyTest {
         server.verify(); // nothing was sent to FHIR
     }
 
+    @Test
+    void patientKeepsTheAbhaNumberNextToTheKey() {
+        Map<String, Object> patient = new java.util.LinkedHashMap<>();
+        patient.put("identifier", java.util.List.of(Map.of("system", "abha", "value", "1")));
+        var identifiers = (java.util.List<?>) FhirPatients.withRetry(patient, Idempotency.retry()).get("identifier");
+        assertEquals(3, identifiers.size());
+    }
+
     /** FHIR answers 200 to the conditional create, then returns the match. */
     private void fhirAlreadyHas(String hash) {
         server.expect(method(HttpMethod.POST)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));

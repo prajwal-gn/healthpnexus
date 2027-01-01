@@ -46,6 +46,30 @@ public class FhirDocuments {
         return read("/DocumentReference/{id}", id);
     }
 
+    /** The document an earlier try with this key created, if there is one. */
+    Optional<String> earlier(RetryKey retry) {
+        Map<String, Object> bundle;
+        try {
+            bundle = fhir.get()
+                    .uri("/DocumentReference?identifier={token}", RetryKey.KEY_SYSTEM + "|" + retry.token())
+                    .retrieve().body(JSON);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+        if (!(bundle.get("entry") instanceof List<?> entries) || entries.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> first = asMap(((Map<?, ?>) entries.get(0)).get("resource"));
+        boolean same = ((List<?>) first.get("identifier")).stream()
+                .anyMatch(i -> i instanceof Map<?, ?> identifier
+                        && RetryKey.HASH_SYSTEM.equals(identifier.get("system"))
+                        && retry.hash().equals(identifier.get("value")));
+        if (!same) {
+            throw new ResponseStatusException(HttpStatus.valueOf(422), "This key was used for a different request");
+        }
+        return Optional.of((String) first.get("id"));
+    }
+
     /** The 50 most recent documents. */
     public List<Map<String, Object>> list(String patientId) {
         try {
@@ -63,13 +87,23 @@ public class FhirDocuments {
 
     public String create(String patientId, String authorId, String title, String key,
                          String contentType, byte[] content) {
+        RetryKey retry = RetryKey.current();
         try {
-            Map<String, Object> saved = fhir.post().uri("/DocumentReference")
+            var saved = fhir.post().uri("/DocumentReference")
                     .contentType(FHIR_JSON)
                     .header("Prefer", "return=representation")
+                    .headers(headers -> {
+                        if (retry != null) {
+                            headers.add("If-None-Exist", retry.query());
+                        }
+                    })
                     .body(resource(patientId, authorId, title, key, contentType, content))
-                    .retrieve().body(JSON);
-            return (String) saved.get("id");
+                    .retrieve().toEntity(JSON);
+            // 200 means the same upload was saved while this one was running.
+            if (retry != null && saved.getStatusCode().value() != HttpStatus.CREATED.value()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The first request is still in progress");
+            }
+            return (String) saved.getBody().get("id");
         } catch (RestClientException e) {
             throw unavailable(e);
         }
@@ -152,6 +186,10 @@ public class FhirDocuments {
         resource.put("author", List.of(Map.of("identifier",
                 Map.of("system", "urn:healthpnexus:user-id", "value", authorId))));
         resource.put("content", List.of(Map.of("attachment", attachment)));
+        RetryKey retry = RetryKey.current();
+        if (retry != null) {
+            resource.put("identifier", retry.identifiers());
+        }
         return resource;
     }
 

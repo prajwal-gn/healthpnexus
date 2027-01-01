@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,34 @@ class DocumentUploadTest {
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
         mvc.perform(upload("clinician", PDF)).andExpect(status().isBadGateway());
         verify(files).delete(any());
+    }
+
+    @Test
+    void versionedUploadNeedsAKey() throws Exception {
+        when(documents.patientExists("1")).thenReturn(true);
+        mvc.perform(versioned()).andExpect(status().is(422));
+        verifyNoInteractions(files);
+    }
+
+    @Test
+    void repeatedUploadStoresNothingNew() throws Exception {
+        when(documents.patientExists("1")).thenReturn(true);
+        when(documents.earlier(any())).thenReturn(java.util.Optional.of("2"));
+        mvc.perform(versioned("key-12345678"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Idempotency-Replayed", "true"));
+        verifyNoInteractions(files);
+    }
+
+    private static RequestBuilder versioned(String... key) {
+        var request = multipart("/api/v1/patients/1/documents");
+        request.file(new MockMultipartFile("file", "report.pdf", "application/pdf", PDF));
+        request.param("title", "Blood test");
+        request.with(jwt().authorities(new SimpleGrantedAuthority("ROLE_clinician")));
+        if (key.length > 0) {
+            request.header("Idempotency-Key", key[0]);
+        }
+        return request;
     }
 
     @Test

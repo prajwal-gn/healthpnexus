@@ -32,16 +32,16 @@ async function call(path, options = {}) {
 const keys = new Map();
 
 // Only these creates check the key, so only these are safe to send again automatically.
-const KEYED = /\/patients\/[^/]+\/(orders|encounters)$|\/(assessments|addenda)$/;
+const KEYED = /\/patients\/[^/]+\/(orders|encounters|documents)$|\/(assessments|addenda|versions|consents|tasks)$|\/emr\/patients$/;
 
 /** True when we cannot tell whether the server did it. */
 const unsure = (error) => !error.status || error.status >= 500 || error.status === 409;
 
-async function post(path, json) {
-  const action = `${path}\n${json}`;
+async function post(path, payload, what, headers = {}) {
+  const action = `${path}\n${what}`;
   const key = keys.get(action) ?? crypto.randomUUID();
   keys.set(action, key);
-  const options = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: json };
+  const options = { method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: payload };
   // a lost connection or a busy server is tried twice more, after a short and then a longer wait
   const waits = KEYED.test(path) ? [500, 1500] : [];
   for (let attempt = 0; ; attempt += 1) {
@@ -60,13 +60,18 @@ async function post(path, json) {
   }
 }
 
+/** What is in a form, to tell one upload from another. */
+const describe = (form) => JSON.stringify([...form].map(([name, value]) =>
+  [name, value instanceof Blob ? [value.name, value.size, value.lastModified] : value]));
+
 /** Calls a service with the signed-in user's token. A body is sent in a POST, as JSON or as a form. */
 export async function api(path, body) {
   let response;
   if (body instanceof FormData) {
-    response = await call(path, { method: 'POST', body });
+    response = await post(path, body, describe(body));
   } else if (body !== undefined) {
-    response = await post(path, JSON.stringify(body));
+    const json = JSON.stringify(body);
+    response = await post(path, json, json, { 'Content-Type': 'application/json' });
   } else {
     response = await call(path);
   }
