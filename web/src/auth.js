@@ -27,15 +27,49 @@ async function call(path, options = {}) {
   return response;
 }
 
+// One key for each thing the user asks to create. It is kept until the server has clearly answered,
+// so pressing the button again after a lost connection cannot create a second record.
+const keys = new Map();
+
+// Only these creates check the key, so only these are safe to send again automatically.
+const KEYED = /\/patients\/[^/]+\/(orders|encounters)$|\/(assessments|addenda)$/;
+
+/** True when we cannot tell whether the server did it. */
+const unsure = (error) => !error.status || error.status >= 500 || error.status === 409;
+
+async function post(path, json) {
+  const action = `${path}\n${json}`;
+  const key = keys.get(action) ?? crypto.randomUUID();
+  keys.set(action, key);
+  const options = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: json };
+  // a lost connection or a busy server is tried twice more, after a short and then a longer wait
+  const waits = KEYED.test(path) ? [500, 1500] : [];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const response = await call(path, options);
+      keys.delete(action);
+      return response;
+    } catch (error) {
+      const passing = !error.status || [502, 503, 504].includes(error.status);
+      if (!passing || attempt >= waits.length) {
+        if (!unsure(error)) keys.delete(action);
+        throw error;
+      }
+      await new Promise((resolve) => { setTimeout(resolve, waits[attempt]); });
+    }
+  }
+}
+
 /** Calls a service with the signed-in user's token. A body is sent in a POST, as JSON or as a form. */
 export async function api(path, body) {
-  let options;
+  let response;
   if (body instanceof FormData) {
-    options = { method: 'POST', body };
+    response = await call(path, { method: 'POST', body });
   } else if (body !== undefined) {
-    options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    response = await post(path, JSON.stringify(body));
+  } else {
+    response = await call(path);
   }
-  const response = await call(path, options);
   if (response.status === 204) return null;
   const text = await response.text();
   const answer = text ? JSON.parse(text) : null;

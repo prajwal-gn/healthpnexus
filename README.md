@@ -195,7 +195,7 @@ In the table, `…` means `/api/patients/{id}`. "With consent" means the consent
 
 **API version 1:** every service serves its routes under `/api/v1`, and the web app uses these. There, invalid input returns `422`. Errors look like `{"error": {"code", "message", "requestId"}}` and responses carry `X-Request-Id`. The older `/api` paths still work.
 
-**Retries:** send an `Idempotency-Key` header (8 to 64 letters, digits or hyphens) when creating a visit, assessment, addendum or test request. Repeating it returns the first result; reusing it with different content returns `422`. It is optional for now.
+**Retries:** send an `Idempotency-Key` header (8 to 64 letters, digits or hyphens) when creating a visit, assessment, addendum or test request. Repeating it returns the first result; reusing it with different content returns `422`. It is required on `/api/v1` and optional on the older `/api` paths.
 
 ## Project structure
 

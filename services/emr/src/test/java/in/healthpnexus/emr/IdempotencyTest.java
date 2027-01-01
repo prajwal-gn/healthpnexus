@@ -52,6 +52,17 @@ class IdempotencyTest {
         assertEquals(422, error.getStatusCode().value());
     }
 
+    @Test
+    void versionedPathRefusesARequestWithoutAKey() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/test");
+        request.setAttribute(RequestFilter.V1, true);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        var error = assertThrows(ResponseStatusException.class,
+                () -> Idempotency.create(builder.build(), "Thing", Map.of()));
+        assertEquals(422, error.getStatusCode().value());
+        server.verify(); // nothing was sent to FHIR
+    }
+
     /** FHIR answers 200 to the conditional create, then returns the match. */
     private void fhirAlreadyHas(String hash) {
         server.expect(method(HttpMethod.POST)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));

@@ -28,7 +28,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAd
 
 /**
  * Creates a FHIR resource once per Idempotency-Key. The key, scoped to the user and path, is
- * stored on the resource, so a repeat finds the first one. Without the header it just creates.
+ * stored on the resource, so a repeat finds the first one. Only the old /api paths may leave it out.
  * Call this only after the caller's permission has been checked.
  */
 @RestControllerAdvice
@@ -61,6 +61,10 @@ public class Idempotency extends RequestBodyAdviceAdapter {
                 RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a ? a : null;
         String key = attributes == null ? null : attributes.getRequest().getHeader("Idempotency-Key");
         if (key == null) {
+            // /api/v1 requires a key, so that a repeated request cannot create a second record.
+            if (attributes != null && attributes.getRequest().getAttribute(RequestFilter.V1) != null) {
+                throw new ResponseStatusException(HttpStatus.valueOf(422), "Send an Idempotency-Key header");
+            }
             return (String) post(fhir, type, resource, null).getBody().get("id");
         }
         if (!key.matches("[A-Za-z0-9-]{8,64}")) {
