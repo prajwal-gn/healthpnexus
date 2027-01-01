@@ -1,0 +1,31 @@
+{
+  "intake": {
+    "complaint": "Tiredness",
+    "temperatureC": 36.8,
+    "pulse": 78,
+    "systolic": 118,
+    "diastolic": 76,
+    "oxygenSaturation": 98,
+    "weightKg": 61.5,
+    "allergies": "None known",
+    "recordedBy": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "recordedAt": "2026-12-31T10:35:19Z"
+  },
+  "assessments": [
+    {
+      "id": "1582",
+      "notes": "Likely low iron",
+      "author": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+      "createdAt": "2026-12-31T10:35:19Z",
+      "plan": "Order blood tests",
+      "addenda": [
+        {
+          "id": "1583",
+          "text": "Patient also reports headaches",
+          "author": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+          "createdAt": "2026-12-31T10:35:19Z"
+        }
+      ]
+    }
+  ]
+}

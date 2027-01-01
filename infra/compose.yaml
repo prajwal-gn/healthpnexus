@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      HAPI_DB_PASSWORD: ${HAPI_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  fhir-server:
+    image: hapiproject/hapi:v9.0.0-1
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hapi
+      SPRING_DATASOURCE_USERNAME: hapi
+      SPRING_DATASOURCE_PASSWORD: ${HAPI_DB_PASSWORD}
+      SPRING_DATASOURCE_DRIVERCLASSNAME: org.postgresql.Driver
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+      HAPI_FHIR_FHIR_VERSION: R4
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The only way to reach the FHIR server from this computer.
+  fhir-gateway:
+    image: nginx:stable-alpine
+    ports: ["127.0.0.1:8082:8080"]
+    environment:
+      FHIR_API_KEY: ${FHIR_API_KEY:?add FHIR_API_KEY to infra/.env}
+    volumes:
+      - ./fhir-gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - fhir-server
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev
+    ports: ["127.0.0.1:8081:8080"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

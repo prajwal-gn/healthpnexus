@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Java
 target/
 *.class
@@ -39,3 +40,14 @@ Thumbs.db
 # Test reports
 reports/
 coverage/
+=======
+.env
+*.pem
+*.key
+target/
+node_modules/
+__pycache__/
+.venv/
+.pytest_cache/
+dist/
+>>>>>>> 2d77db6e48b2f637a3dc2472e65c99e1cdf9f3c0

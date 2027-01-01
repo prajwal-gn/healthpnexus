@@ -1,0 +1,24 @@
+{
+  "realm": "healthpnexus",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      { "name": "admin" },
+      { "name": "clinician" },
+      { "name": "nurse" },
+      { "name": "lab-technician" },
+      { "name": "patient" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "healthpnexus-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ]
+}

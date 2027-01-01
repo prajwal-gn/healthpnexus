@@ -1,0 +1,13 @@
+server:
+  port: 8091
+  address: 127.0.0.1
+spring:
+  application:
+    name: emr-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8081/realms/healthpnexus
+fhir:
+  base-url: http://localhost:8082/fhir

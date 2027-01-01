@@ -1,0 +1,12 @@
+[
+  {
+    "userId": "ca273a9f-1b16-4785-a100-9dc2ce275b36",
+    "name": "Dr Sample",
+    "speciality": "General medicine"
+  },
+  {
+    "userId": "5635a250-db46-4dce-b81f-2d1f16a83986",
+    "name": "Test Doctor",
+    "speciality": "General medicine"
+  }
+]
