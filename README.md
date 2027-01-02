@@ -1,54 +1,5 @@
 # HealthPNexus
 
-<<<<<<< HEAD
-An open-source, modular healthcare platform built around
-FHIR interoperability and modern healthcare workflows.
-
-## Vision
-
-To provide a unified healthcare platform connecting clinical
-records, patient information, medical documents, verification,
-patient intelligence and clinical orders.
-
-## Core Modules
-
-1. EMR Management
-2. Access Management
-3. Medical File Storage
-4. Draft Clinical Facts
-5. Clinical Verification
-6. Patient Graph
-7. Patient Digital Twin
-8. Clinical Orders
-
-## Technology Stack
-
-- Backend: Java and Spring Boot
-- FHIR: HAPI FHIR
-- Frontend: React and TypeScript
-- Database: PostgreSQL
-- Graph Database: Neo4j (planned)
-- Object Storage: MinIO (planned)
-- Deployment: Docker
-
-## Repository Structure
-
-- frontend/ - Web applications
-- services/ - Independent backend services
-- interoperability/ - FHIR integration
-- shared/ - Shared libraries
-- infrastructure/ - Deployment configuration
-- documentation/ - Architecture and technical documentation
-- tests/ - Automated testing
-
-## Development Status
-
-Currently in the foundation and repository setup phase.
-
-## License
-
-To be decided before public release.
-=======
 A modular healthcare platform: eight services that share one login, one patient record and one consent model, with a web app for clinicians, nurses and patients. Clinical data is stored as **FHIR R4**.
 
 > **Early development. Use made-up data only.** This project is not ready for real patients and has not had a security or legal review.
@@ -74,7 +25,7 @@ All data shown is made up.
 | Module | Port | What it does |
 |---|---|---|
 | Access Management | 8090 | Roles, patient consent, clinics, care tasks, audit log |
-| EMR | 8091 | Patient registration, visits, intake, assessments and addenda, record view |
+| EMR | 8091 | Patient registration, visits, intake, assessments and addenda, intake completeness check, record view |
 | File Storage | 8092 | Report upload, download and document versions |
 | Draft Facts | 8093 | Rule-based extraction of lab results from typed PDFs, saved as drafts |
 | Verification | 8094 | Clinician review; approved results are saved to FHIR with provenance |
@@ -96,6 +47,14 @@ All data shown is made up.
 | FHIR gateway | http://localhost:8082/fhir |
 | PostgreSQL | localhost:5433 |
 | SeaweedFS S3 | http://localhost:8333 |
+
+## Visits and intake
+
+- A nurse or clinician starts a visit and records its intake: complaint, allergies, vital signs and waist history.
+- A waist question can be marked unknown, declined or unavailable. A blank with no reason means it was not recorded.
+- An intake is saved once and never edited. Corrections and later information are added as addenda.
+- A clinician finishes the visit. A finished visit accepts no new intake.
+- For a finished visit, the completeness check shows what the original intake recorded for the waist questions. It ignores addenda and gives no clinical advice.
 
 ## Run it locally
 
@@ -160,8 +119,8 @@ Open http://localhost:5173.
 
 | Signed in as | Can do |
 |---|---|
-| Clinician | Find patients, view summary and record, record visits and notes, upload and verify reports, order and sign tests |
-| Nurse | Find patients, view the record, record visits and intake, upload reports, draft test requests |
+| Clinician | Find patients, view summary and record, record visits and notes, finish visits, upload and verify reports, order and sign tests |
+| Nurse | Find patients, view the record, record visits and intake, add intake addenda, check completeness, upload reports, draft test requests |
 | Patient | Give and withdraw consent |
 
 Admin tasks (clinics, staff, assignments, audit log) have no screens yet; use the API.
@@ -223,10 +182,13 @@ In the table, `…` means `/api/patients/{id}`. "With consent" means the consent
 | Access | `POST /api/tasks/{id}/done` | Assignee |
 | EMR | `POST /api/patients`, `POST /api/patients/search` | Clinician, nurse, admin |
 | EMR | `POST …/login-link` | Admin |
-| EMR | `POST …/encounters` | Clinician, nurse |
+| EMR | `POST …/encounters` | Clinician, nurse, with consent |
 | EMR | `GET …/record` | Clinician, nurse, with consent |
 | EMR | `POST …/encounters/{encounterId}/intake` | Clinician, nurse, with consent |
 | EMR | `GET …/encounters/{encounterId}/notes` | Clinician, nurse, with consent |
+| EMR | `POST …/encounters/{encounterId}/intake/addenda` | Clinician, nurse, with consent |
+| EMR | `POST …/encounters/{encounterId}/finish` | Clinician, with consent |
+| EMR | `GET …/encounters/{encounterId}/completeness` | Clinician, nurse, with consent; finished visits only |
 | EMR | `POST …/encounters/{encounterId}/assessments` | Clinician, with consent |
 | EMR | `POST …/assessments/{assessmentId}/addenda` | Clinician, with consent |
 | Files | `POST …/documents`, `POST …/documents/{docId}/versions` | Clinician, nurse |
@@ -265,11 +227,10 @@ healthpnexus/
 - Keycloak runs in development mode and traffic is not encrypted.
 - Uploaded files are type-checked but not scanned for malware.
 - Emergency access is not implemented.
-- Consent is not required to register patients, record visits or upload documents.
+- Consent is not required to register patients or upload documents.
 - Verified results are saved without standard test codes (LOINC).
 - ABHA numbers are stored but not verified with ABDM.
 - The audit log does not yet cover every action; some appear only in service logs.
 - There is no shared API gateway or event system.
 
 **Do not use real patient information in this development environment.**
->>>>>>> 2d77db6e48b2f637a3dc2472e65c99e1cdf9f3c0
