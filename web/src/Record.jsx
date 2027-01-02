@@ -69,6 +69,7 @@ function Notes({ path, finished }) {
       {!intake && !finished && <IntakeForm path={path.replace(/notes$/, 'intake')} onSaved={() => setVersion((v) => v + 1)} />}
       {intake && <p><strong>Complaint:</strong> {intake.complaint}
         {intake.allergies && <> · <strong>Allergies:</strong> {intake.allergies}</>}</p>}
+      {intake && <Vitals intake={intake} />}
       {intake && <p>
         <strong>Waist:</strong> {answer(intake, 'waistCm', ' cm')}
         {intake.waistMeasuredOn && ` (${date(intake.waistMeasuredOn)})`}
@@ -112,6 +113,26 @@ function AddendumForm({ busy, onSave }) {
       </label>
       <button type="submit" disabled={busy}>Save addendum</button>
     </form>
+  );
+}
+
+function Vitals({ intake }) {
+  const { temperatureC, pulse, systolic, diastolic, oxygenSaturation, weightKg } = intake;
+  const recorded = [
+    ['Temperature', temperatureC, ' °C'],
+    ['Pulse', pulse, ' /min'],
+    ['Blood pressure', systolic == null ? null : `${systolic}/${diastolic}`, ' mmHg'],
+    ['Oxygen saturation', oxygenSaturation, '%'],
+    ['Weight', weightKg, ' kg'],
+  ].filter(([, value]) => value != null);
+  return (
+    <p>
+      {recorded.length
+        ? recorded.map(([label, value, unit], i) => (
+            <span key={label}>{i > 0 && ' · '}<strong>{label}:</strong> {value}{unit}</span>
+          ))
+        : 'No vital signs recorded.'}
+    </p>
   );
 }
 
