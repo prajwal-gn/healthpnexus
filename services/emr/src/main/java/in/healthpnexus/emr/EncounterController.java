@@ -8,7 +8,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,18 +22,20 @@ public class EncounterController {
 
     private final FhirEncounters encounters;
 
-    EncounterController(FhirEncounters encounters) {
+    private final PatientAccess access;
+
+    EncounterController(FhirEncounters encounters, PatientAccess access) {
         this.encounters = encounters;
+        this.access = access;
     }
 
     @PostMapping("/api/patients/{patientId}/encounters")
     @ResponseStatus(HttpStatus.CREATED)
-    Map<String, String> record(Authentication auth, @PathVariable String patientId,
+    Map<String, String> record(JwtAuthenticationToken auth, @PathVariable String patientId,
                                @RequestBody NewEncounter request) {
-        if (!patientId.matches("[A-Za-z0-9-]{1,64}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        String id = encounters.create(patientId, auth.getName(), validate(request))
+        NewEncounter encounter = validate(request);
+        access.require(auth, patientId);
+        String id = encounters.create(patientId, auth.getName(), encounter)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         log.info("encounter recorded id={} patient={} by={}", id, patientId, auth.getName());
         return Map.of("id", id);

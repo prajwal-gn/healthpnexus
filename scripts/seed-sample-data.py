@@ -156,14 +156,14 @@ def main():
         call("link patient login", 204, admin, "POST", f"{EMR}/patients/{pid}/login-link", {"userId": user_id})
         call("assign patient to the clinic", 204, admin, "PUT",
              f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}", {"clinicianId": doctor_id})
-        visit = call("record a visit", 201, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
-             {"type": "outpatient", "reason": "Tiredness for two weeks"})["id"]
-        notes = f"{EMR}/patients/{pid}/encounters/{visit}"
         intake = {"complaint": "Tiredness", "temperatureC": 36.8, "pulse": 78, "systolic": 118,
                   "diastolic": 76, "oxygenSaturation": 98, "weightKg": 61.5, "allergies": "None known"}
 
         if not consents:
-            call("intake is refused without consent", 404, doctor, "POST", f"{notes}/intake", intake)
+            call("visit is refused without consent", 404, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
+                 {"type": "outpatient", "reason": "Tiredness for two weeks"})
+            call("intake is refused without consent", 404, doctor, "POST",
+                 f"{EMR}/patients/{pid}/encounters/0/intake", intake)
             call("task is refused without consent", 404, doctor, "POST", f"{ACCESS}/tasks",
                  {"title": "Review report", "patientId": pid, "assigneeId": doctor_id, "dueOn": yesterday})
             call("record is refused without consent", 404, doctor, "GET", f"{EMR}/patients/{pid}/record")
@@ -172,6 +172,9 @@ def main():
         call("patient grants consent", 201, patient_token, "POST", f"{ACCESS}/consents",
              {"granteeId": clinic if number == 2 else doctor_id, "purpose": "TREATMENT",
               "scope": "EVERYTHING", "validDays": 30})
+        visit = call("record a visit", 201, doctor, "POST", f"{EMR}/patients/{pid}/encounters",
+             {"type": "outpatient", "reason": "Tiredness for two weeks"})["id"]
+        notes = f"{EMR}/patients/{pid}/encounters/{visit}"
         if number == 2:
             assignment = f"{ACCESS}/admin/clinics/{clinic}/patients/{pid}/assignments/{doctor_id}"
             record_url = f"{EMR}/patients/{pid}/record"
