@@ -49,7 +49,7 @@ export default function PatientView({ patientId }) {
         </div>
       </div>
       {tab === 'Summary' && <Summary patientId={id} />}
-      {tab === 'Record' && <Record patientId={id} record={record.data} />}
+      {tab === 'Record' && <Record patientId={id} record={record.data} onSaved={() => setVersion((v) => v + 1)} />}
       {tab === 'Reports' && <Reports patientId={id} patient={patient} />}
       {tab === 'Orders' && <Orders patientId={id} />}
     </>
