@@ -3,6 +3,7 @@ package in.healthpnexus.emr;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -107,6 +108,19 @@ public class NoteController {
                              @PathVariable String encounterId) {
         requireVisit(auth, patientId, encounterId);
         return notes.notes(encounterId);
+    }
+
+    /** Only for a finished visit, so that it cannot prompt anyone while the visit is open. */
+    @GetMapping("/api/patients/{patientId}/encounters/{encounterId}/completeness")
+    Map<String, Object> completeness(JwtAuthenticationToken auth, @PathVariable String patientId,
+                                     @PathVariable String encounterId) {
+        requireVisit(auth, patientId, encounterId);
+        if (!notes.isFinished(encounterId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        var intake = notes.originalIntake(encounterId);
+        return Map.of("intakeRecorded", intake.isPresent(),
+                "answers", intake.map(Completeness::check).orElse(List.of()));
     }
 
     private void requireVisit(JwtAuthenticationToken auth, String patientId, String encounterId) {
