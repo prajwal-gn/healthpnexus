@@ -1,12 +1,17 @@
 import { useState } from 'react';
+import { IntakeForm, NewVisit } from './Intake.jsx';
 import { date } from './format.js';
 import { useLoad } from './useLoad.js';
 
-export default function Record({ patientId, record }) {
+export default function Record({ patientId, record, onSaved }) {
   return (
     <>
       <div className="panel">
         <h3>Visits</h3>
+        <details>
+          <summary>New visit</summary>
+          <NewVisit patientId={patientId} onSaved={onSaved} />
+        </details>
         {record.encounters.length
           ? record.encounters.map((visit) => <Visit key={visit.id} patientId={patientId} visit={visit} />)
           : <p>No visits recorded.</p>}
@@ -38,15 +43,22 @@ function Visit({ patientId, visit }) {
 }
 
 function Notes({ path }) {
-  const { data, error, loading } = useLoad(path);
-  if (loading) return <p>Loading notes…</p>;
+  const [version, setVersion] = useState(0);
+  const { data, error, loading } = useLoad(path, version);
+  if (loading && !data) return <p>Loading notes…</p>;
   if (error) return <p role="alert">{error.message}</p>;
   const { intake, assessments } = data;
-  if (!intake && !assessments.length) return <p>No notes for this visit.</p>;
   return (
     <div className="notes">
+      {!intake && <IntakeForm path={path.replace(/notes$/, 'intake')} onSaved={() => setVersion((v) => v + 1)} />}
       {intake && <p><strong>Complaint:</strong> {intake.complaint}
         {intake.allergies && <> · <strong>Allergies:</strong> {intake.allergies}</>}</p>}
+      {intake && <p>
+        <strong>Waist:</strong> {answer(intake, 'waistCm', ' cm')}
+        {intake.waistMeasuredOn && ` (${date(intake.waistMeasuredOn)})`}
+        {' · '}<strong>Tape position:</strong> {answer(intake, 'waistTapeSite')}
+        {' · '}<strong>Earlier waist:</strong> {answer(intake, 'previousWaistCm', ' cm')}
+      </p>}
       {assessments.map((a) => (
         <div key={a.id}>
           <p><strong>Assessment:</strong> {a.notes}</p>
@@ -56,4 +68,9 @@ function Notes({ path }) {
       ))}
     </div>
   );
+}
+
+function answer(intake, name, unit = '') {
+  if (intake[name] != null) return `${intake[name]}${unit}`;
+  return intake[`${name}Missing`]?.toLowerCase() ?? 'not recorded';
 }
