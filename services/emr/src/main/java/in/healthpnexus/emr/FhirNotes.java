@@ -108,6 +108,12 @@ public class FhirNotes {
         }
     }
 
+    /** The intake as first saved, without its addenda. */
+    public Optional<Map<String, Object>> originalIntake(String encounterId) {
+        return search("/QuestionnaireResponse?encounter={visit}", "Encounter/" + encounterId).stream()
+                .findFirst().map(FhirNotes::toIntake);
+    }
+
     public Optional<String> intakeId(String encounterId) {
         return search("/QuestionnaireResponse?encounter={visit}", "Encounter/" + encounterId).stream()
                 .findFirst().map(intake -> (String) intake.get("id"));

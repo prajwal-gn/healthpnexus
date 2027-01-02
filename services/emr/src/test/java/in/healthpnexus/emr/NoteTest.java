@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -127,6 +128,15 @@ class NoteTest {
         when(notes.intakeId("2")).thenReturn(Optional.of("7"));
         when(notes.saveIntakeAddendum("1", "2", "7", "user", "Correction")).thenReturn("8");
         send("nurse", path, "{\"text\":\"Correction\"}").andExpect(status().isCreated());
+    }
+
+    @Test
+    void completenessWaitsForTheVisitToFinish() throws Exception {
+        var request = get("/api/patients/1/encounters/2/completeness")
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_nurse")));
+        mvc.perform(request).andExpect(status().isConflict());
+        when(notes.isFinished("2")).thenReturn(true);
+        mvc.perform(request).andExpect(status().isOk());
     }
 
     @Test

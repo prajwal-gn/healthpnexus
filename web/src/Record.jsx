@@ -84,6 +84,7 @@ function Notes({ path, finished }) {
             onSave={(text) => action.run(path.replace(/notes$/, 'intake/addenda'), { text }, 'Addendum saved.')} />
         </>
       )}
+      {intake && finished && <Completeness path={path.replace(/notes$/, 'completeness')} />}
       {assessments.map((a) => (
         <div key={a.id}>
           <p><strong>Assessment:</strong> {a.notes}</p>
@@ -110,6 +111,40 @@ function AddendumForm({ busy, onSave }) {
       </label>
       <button type="submit" disabled={busy}>Save addendum</button>
     </form>
+  );
+}
+
+const QUESTIONS = {
+  waistCm: 'Waist', waistMeasuredOn: 'Date measured', waistTapeSite: 'Tape position', previousWaistCm: 'Earlier waist',
+};
+const STATUSES = {
+  ANSWERED: 'answered', UNKNOWN: 'unknown', DECLINED: 'declined', UNAVAILABLE: 'unavailable',
+  NOT_RECORDED: 'not recorded', NOT_NEEDED: 'not needed',
+};
+
+function Completeness({ path }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide completeness check' : 'Check intake completeness'}
+      </button>
+      {open && <CompletenessResult path={path} />}
+    </div>
+  );
+}
+
+function CompletenessResult({ path }) {
+  const { data, error } = useLoad(path);
+  if (error) return <p role="alert">{error.message}</p>;
+  if (!data) return <p>Checking…</p>;
+  return (
+    <>
+      <p><small>Original intake only. Addenda are not included.</small></p>
+      <ul>
+        {data.answers.map((a) => <li key={a.field}>{QUESTIONS[a.field]}: {STATUSES[a.status]}</li>)}
+      </ul>
+    </>
   );
 }
 
