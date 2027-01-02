@@ -71,6 +71,67 @@ public class FhirNotes {
         }
     }
 
+    public boolean isFinished(String encounterId) {
+        return read("/Encounter/{id}", encounterId).map(e -> "finished".equals(e.get("status"))).orElse(false);
+    }
+
+    /** Does nothing if the visit is already finished. Fails if the visit changed since it was read. */
+    public void finishVisit(String encounterId) {
+        Map<String, Object> visit = read("/Encounter/{id}", encounterId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if ("finished".equals(visit.get("status"))) {
+            return;
+        }
+        Map<String, Object> period = new LinkedHashMap<>();
+        if (visit.get("period") instanceof Map<?, ?> existing) {
+            existing.forEach((key, value) -> period.put((String) key, value));
+        }
+        period.put("end", now());
+        Map<String, Object> finished = new LinkedHashMap<>(visit);
+        finished.put("status", "finished");
+        finished.put("period", period);
+        String version = (String) ((Map<?, ?>) visit.get("meta")).get("versionId");
+        try {
+            fhir.put().uri("/Encounter/{id}", encounterId)
+                    .contentType(FHIR_JSON)
+                    .header("If-Match", "W/\"" + version + "\"")
+                    .body(finished)
+                    .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException e) {
+            int status = e.getStatusCode().value();
+            if (status == HttpStatus.CONFLICT.value() || status == HttpStatus.PRECONDITION_FAILED.value()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+            }
+            throw unavailable(e);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
+    public Optional<String> intakeId(String encounterId) {
+        return search("/QuestionnaireResponse?encounter={visit}", "Encounter/" + encounterId).stream()
+                .findFirst().map(intake -> (String) intake.get("id"));
+    }
+
+    /**
+     * A correction to an intake. It is a Communication, not a second QuestionnaireResponse,
+     * so that nothing reads it as a new intake.
+     */
+    public String saveIntakeAddendum(String patientId, String encounterId, String intakeId, String author,
+                                     String text) {
+        Map<String, Object> resource = Map.of("resourceType", "Communication", "status", "completed",
+                "subject", Map.of("reference", "Patient/" + patientId),
+                "encounter", Map.of("reference", "Encounter/" + encounterId),
+                "about", List.of(Map.of("reference", "QuestionnaireResponse/" + intakeId)),
+                "sent", now(), "sender", user(author),
+                "payload", List.of(Map.of("contentString", text)));
+        try {
+            return Idempotency.create(fhir, "Communication", resource);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
     /** previousId is null for an assessment, and the assessment's id for an addendum. */
     public String saveAssessment(String patientId, String encounterId, String author, String text,
                                  String plan, String previousId) {
@@ -101,7 +162,13 @@ public class FhirNotes {
         List<Map<?, ?>> intakes = search("/QuestionnaireResponse?encounter={visit}", visit);
         List<Map<?, ?>> impressions = search("/ClinicalImpression?encounter={visit}&_sort=date&_count=100", visit);
         Map<String, Object> notes = new LinkedHashMap<>();
-        notes.put("intake", intakes.isEmpty() ? null : toIntake(intakes.get(0)));
+        Map<String, Object> intake = null;
+        if (!intakes.isEmpty()) {
+            intake = toIntake(intakes.get(0));
+            intake.put("addenda", toIntakeAddenda(
+                    search("/Communication?encounter={visit}&_sort=sent&_count=100", visit)));
+        }
+        notes.put("intake", intake);
         notes.put("assessments", toAssessments(impressions));
         return notes;
     }
@@ -140,6 +207,17 @@ public class FhirNotes {
         intake.put("recordedBy", userId(resource.get("author")));
         intake.put("recordedAt", resource.get("authored"));
         return intake;
+    }
+
+    static List<Map<String, Object>> toIntakeAddenda(List<Map<?, ?>> communications) {
+        return communications.stream().map(c -> {
+            Map<String, Object> addendum = new LinkedHashMap<>();
+            addendum.put("id", c.get("id"));
+            addendum.put("text", ((Map<?, ?>) ((List<?>) c.get("payload")).get(0)).get("contentString"));
+            addendum.put("author", userId(c.get("sender")));
+            addendum.put("createdAt", c.get("sent"));
+            return addendum;
+        }).toList();
     }
 
     static List<Map<String, Object>> toAssessments(List<Map<?, ?>> impressions) {
