@@ -29,6 +29,8 @@ public class SecurityConfig {
                     // Assessments and addenda are for clinicians only.
                     .requestMatchers("/api/patients/*/encounters/*/assessments", "/api/patients/*/assessments/**")
                         .hasRole("clinician")
+                    // Only a clinician closes a visit.
+                    .requestMatchers("/api/patients/*/encounters/*/finish").hasRole("clinician")
                     .requestMatchers("/api/patients/*/encounters/**").hasAnyRole("clinician", "nurse")
                     .requestMatchers("/api/patients/**").hasAnyRole("clinician", "nurse", "admin")
                     .anyRequest().denyAll())

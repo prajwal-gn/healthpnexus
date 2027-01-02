@@ -44,10 +44,36 @@ public class NoteController {
                                @PathVariable String encounterId, @RequestBody Intake request) {
         Intake intake = validate(request);
         requireVisit(auth, patientId, encounterId);
+        // The intake closes with the visit. Later information goes in an addendum.
+        if (notes.isFinished(encounterId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
         String id = notes.saveIntake(patientId, encounterId, auth.getName(), intake)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT));
         log.info("intake saved id={} patient={} by={}", id, patientId, auth.getName());
         return Map.of("id", id);
+    }
+
+    @PostMapping("/api/patients/{patientId}/encounters/{encounterId}/intake/addenda")
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, String> intakeAddendum(JwtAuthenticationToken auth, @PathVariable String patientId,
+                                       @PathVariable String encounterId, @RequestBody NewAddendum request) {
+        String text = required(request.text(), 5000);
+        requireVisit(auth, patientId, encounterId);
+        String intakeId = notes.intakeId(encounterId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String id = notes.saveIntakeAddendum(patientId, encounterId, intakeId, auth.getName(), text);
+        log.info("intake addendum saved id={} patient={} by={}", id, patientId, auth.getName());
+        return Map.of("id", id);
+    }
+
+    @PostMapping("/api/patients/{patientId}/encounters/{encounterId}/finish")
+    Map<String, String> finish(JwtAuthenticationToken auth, @PathVariable String patientId,
+                               @PathVariable String encounterId) {
+        requireVisit(auth, patientId, encounterId);
+        notes.finishVisit(encounterId);
+        log.info("visit finished id={} patient={} by={}", encounterId, patientId, auth.getName());
+        return Map.of("id", encounterId);
     }
 
     @PostMapping("/api/patients/{patientId}/encounters/{encounterId}/assessments")

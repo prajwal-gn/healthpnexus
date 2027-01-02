@@ -105,6 +105,31 @@ class NoteTest {
     }
 
     @Test
+    void onlyAClinicianFinishesAVisit() throws Exception {
+        send("nurse", "/api/patients/1/encounters/2/finish", "{}").andExpect(status().isForbidden());
+        verify(notes, never()).finishVisit(anyString());
+        send("clinician", "/api/patients/1/encounters/2/finish", "{}").andExpect(status().isOk());
+        verify(notes).finishVisit("2");
+    }
+
+    @Test
+    void finishedVisitTakesNoIntake() throws Exception {
+        when(notes.isFinished("2")).thenReturn(true);
+        send("nurse", "/api/patients/1/encounters/2/intake", INTAKE).andExpect(status().isConflict());
+        verify(notes, never()).saveIntake(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void intakeAddendumNeedsAnIntake() throws Exception {
+        String path = "/api/patients/1/encounters/2/intake/addenda";
+        when(notes.intakeId("2")).thenReturn(Optional.empty());
+        send("nurse", path, "{\"text\":\"Correction\"}").andExpect(status().isNotFound());
+        when(notes.intakeId("2")).thenReturn(Optional.of("7"));
+        when(notes.saveIntakeAddendum("1", "2", "7", "user", "Correction")).thenReturn("8");
+        send("nurse", path, "{\"text\":\"Correction\"}").andExpect(status().isCreated());
+    }
+
+    @Test
     void anotherPatientsVisitIsNotFound() throws Exception {
         send("clinician", "/api/patients/1/encounters/3/assessments", "{\"notes\":\"x\"}")
                 .andExpect(status().isNotFound());
