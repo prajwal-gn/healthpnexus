@@ -29,12 +29,10 @@ public class NoteController {
     }
 
     private final FhirNotes notes;
-    private final FhirRecords records;
-    private final AccessClient access;
+    private final PatientAccess access;
 
-    NoteController(FhirNotes notes, FhirRecords records, AccessClient access) {
+    NoteController(FhirNotes notes, PatientAccess access) {
         this.notes = notes;
-        this.records = records;
         this.access = access;
     }
 
@@ -94,7 +92,7 @@ public class NoteController {
                                  @PathVariable String assessmentId, @RequestBody NewAddendum request) {
         String text = required(request.text(), 5000);
         checkId(assessmentId);
-        requireAccess(auth, patientId);
+        access.require(auth, patientId);
         if (!notes.isAssessmentOf(patientId, assessmentId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -113,22 +111,8 @@ public class NoteController {
 
     private void requireVisit(JwtAuthenticationToken auth, String patientId, String encounterId) {
         checkId(encounterId);
-        requireAccess(auth, patientId);
+        access.require(auth, patientId);
         if (!notes.isVisitOf(patientId, encounterId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-    }
-
-    /** The same rule as for reading the record. */
-    private void requireAccess(JwtAuthenticationToken auth, String patientId) {
-        checkId(patientId);
-        Map<String, Object> patient = records.patient(patientId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        String userId = FhirRecords.linkedUser(patient).orElse(null);
-        boolean allowed = userId != null && RecordController.isAdult(patient.get("birthDate"))
-                && access.mayReadRecord(auth.getToken().getTokenValue(), userId);
-        log.info("note access patient={} by={} allowed={}", patientId, auth.getName(), allowed);
-        if (!allowed) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }

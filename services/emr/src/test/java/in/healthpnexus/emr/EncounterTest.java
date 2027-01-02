@@ -2,16 +2,21 @@ package in.healthpnexus.emr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +39,19 @@ class EncounterTest {
     @MockitoBean
     FhirEncounters encounters;
 
+    @MockitoBean
+    FhirRecords records;
+
+    @MockitoBean
+    AccessClient access;
+
+    @BeforeEach
+    void linkedAdultWhoConsented() {
+        when(records.patient("1")).thenReturn(Optional.of(Map.of("birthDate", "1990-01-01",
+                "identifier", List.of(Map.of("system", FhirRecords.USER_SYSTEM, "value", "patient-login")))));
+        when(access.mayReadRecord(anyString(), anyString())).thenReturn(true);
+    }
+
     @Test
     void adminCannotRecordEncounter() throws Exception {
         mvc.perform(as("admin", VALID)).andExpect(status().isForbidden());
@@ -49,6 +67,13 @@ class EncounterTest {
     void unknownPatientIsNotFound() throws Exception {
         when(encounters.create(any(), any(), any())).thenReturn(Optional.empty());
         mvc.perform(as("clinician", VALID)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void noVisitWithoutConsent() throws Exception {
+        when(access.mayReadRecord(anyString(), anyString())).thenReturn(false);
+        mvc.perform(as("clinician", VALID)).andExpect(status().isNotFound());
+        verify(encounters, never()).create(any(), any(), any());
     }
 
     @Test
