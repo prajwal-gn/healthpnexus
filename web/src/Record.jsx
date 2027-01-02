@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IntakeForm, NewVisit } from './Intake.jsx';
+import { isClinician } from './auth.js';
 import { date } from './format.js';
 import { useAction } from './useAction.jsx';
 import { useLoad } from './useLoad.js';
@@ -47,7 +48,7 @@ function Visit({ patientId, visit, onSaved }) {
     <div className="visit">
       <p>{date(visit.period?.start)}: {visit.reasonCode?.[0]?.text ?? 'No reason recorded'}{finished && ' (finished)'}</p>
       <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide notes' : 'Show notes'}</button>
-      {!finished && <button disabled={action.busy} onClick={finish}>Finish visit</button>}
+      {!finished && isClinician() && <button disabled={action.busy} onClick={finish}>Finish visit</button>}
       {action.notice}
       {open && <Notes path={`/api/emr/patients/${patientId}/encounters/${visit.id}/notes`}
         finished={finished} />}
